@@ -98,6 +98,7 @@ export default function FacultyProfileView({ onBack }) {
         setDbFaculty(data);
         if (data.officeHours) setOfficeHours(data.officeHours);
         if (data.intercom) setIntercomExt(data.intercom);
+        setDirectoryVisibilityState(data.directoryVisibility !== false);
       }),
     [user?.uid],
   );

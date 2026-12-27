@@ -108,8 +108,8 @@ export default function StudentProfilePage() {
   const [starredCount, setStarredCount] = useState(0);
 
   useEffect(() => {
-    getStarredFacultyUids().then((set) => setStarredCount(set.size));
-  }, []);
+    getStarredFacultyUids(user?.uid).then((set) => setStarredCount(set.size));
+  }, [user?.uid]);
 
   const openEditModal = () => {
     setEditName(studentName);

@@ -111,8 +111,8 @@ export default function StudentFavoritesPage() {
 
   // Load persistent starred UIDs on mount
   useEffect(() => {
-    getStarredFacultyUids().then((set) => setStarredUids(set));
-  }, []);
+    getStarredFacultyUids(user?.uid).then((set) => setStarredUids(set));
+  }, [user?.uid]);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -155,7 +155,7 @@ export default function StudentFavoritesPage() {
   }, [facultyList, starredUids, searchQuery]);
 
   const toggleStar = async (uid) => {
-    const next = await toggleStarredFacultyUid(uid);
+    const next = await toggleStarredFacultyUid(user?.uid, uid);
     setStarredUids(new Set(next));
   };
 
