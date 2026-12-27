@@ -30,7 +30,7 @@ const SLIDES = [
     id: 'slide-1',
     image: require('../../assets/onboarding-slide1.jpg'),
     headline: 'Find Your Professor Instantly',
-    body: 'Know their real-time availability and exact campus location before you walk to their cabin.',
+    body: 'See the status they last shared and where their cabin is before you walk over.',
   },
   {
     id: 'slide-2',

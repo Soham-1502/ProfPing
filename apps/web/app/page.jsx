@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../src/hooks/useAuth';
-import { STATUS_KEYS, STATUS_CONFIG } from '@profping/shared';
+import { STATUS_KEYS, STATUS_CONFIG, DEPARTMENTS } from '@profping/shared';
 import {
   Sparkles,
   ArrowRight,
@@ -37,7 +37,7 @@ const MOBILE_SLIDES = [
     id: 'slide-1',
     badge: 'STUDENT SEARCH & RADAR',
     headline: 'Find Your Professor Instantly',
-    body: 'Know their real-time availability and exact campus location before you walk all the way across campus to their cabin.',
+    body: 'See the status they last shared and where their cabin is before you walk across campus.',
     image: '/onboarding-slide1.jpg',
     tag: 'Zero Wasted Walks',
     accentColor: '#492FB1',
@@ -532,16 +532,16 @@ export default function LandingPage() {
               borderTop: '1px solid #E5E2EB',
             }}>
               <div>
-                <div style={{ fontSize: '24px', fontWeight: 800, color: '#190D4A' }}>&lt; 200ms</div>
-                <div style={{ fontSize: '12.5px', color: '#746F80', fontWeight: 600 }}>Sync Broadcast Latency</div>
+                <div style={{ fontSize: '24px', fontWeight: 800, color: '#190D4A' }}>4 Statuses</div>
+                <div style={{ fontSize: '12.5px', color: '#746F80', fontWeight: 600 }}>Available • Busy • Lecture • Off Campus</div>
               </div>
               <div>
-                <div style={{ fontSize: '24px', fontWeight: 800, color: '#15803D' }}>4 Depts</div>
-                <div style={{ fontSize: '12.5px', color: '#746F80', fontWeight: 600 }}>CMPN • ECS • EXTC • ELEC</div>
+                <div style={{ fontSize: '24px', fontWeight: 800, color: '#15803D' }}>{DEPARTMENTS.length} Depts</div>
+                <div style={{ fontSize: '12.5px', color: '#746F80', fontWeight: 600 }}>{DEPARTMENTS.map((d) => d.id).join(' • ')}</div>
               </div>
               <div>
-                <div style={{ fontSize: '24px', fontWeight: 800, color: '#492FB1' }}>100% Verified</div>
-                <div style={{ fontSize: '12.5px', color: '#746F80', fontWeight: 600 }}>@sfit.ac.in Domain Locked</div>
+                <div style={{ fontSize: '24px', fontWeight: 800, color: '#492FB1' }}>SFIT Only</div>
+                <div style={{ fontSize: '12.5px', color: '#746F80', fontWeight: 600 }}>Institute email sign-in</div>
               </div>
             </div>
           </div>
@@ -570,8 +570,8 @@ export default function LandingPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <img src="/favicon.png" alt="Icon" style={{ width: '28px', height: '28px', borderRadius: '8px' }} />
                   <div>
-                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#190D4A' }}>Faculty Live Feed</div>
-                    <div style={{ fontSize: '11.5px', color: '#746F80' }}>Realtime WebSocket Feed</div>
+                    <div style={{ fontSize: '14px', fontWeight: 800, color: '#190D4A' }}>Faculty Status Feed</div>
+                    <div style={{ fontSize: '11.5px', color: '#746F80' }}>Preview with sample data</div>
                   </div>
                 </div>
                 <span style={{
@@ -586,7 +586,7 @@ export default function LandingPage() {
                   borderRadius: '9999px',
                 }}>
                   <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#15803D' }} />
-                  LIVE NOW
+                  SAMPLE
                 </span>
               </div>
 
@@ -792,7 +792,7 @@ export default function LandingPage() {
                 <Bell size={16} color="#FFFFFF" />
               </div>
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 800 }}>Student Alert Dispatched</div>
+                <div style={{ fontSize: '12px', fontWeight: 800 }}>Planned: Availability Alert</div>
                 <div style={{ fontSize: '11px', color: '#C8C5D3' }}>"Prof. Anjali is now Available!"</div>
               </div>
             </div>
@@ -834,7 +834,7 @@ export default function LandingPage() {
               </h2>
               <p style={{ fontSize: '16px', color: '#4B4757', lineHeight: 1.5 }}>
                 Directly mirroring the native mobile experience with responsive 1-tap broadcasts,
-                floor-by-floor cabin navigation, and zero-wasted-walk notifications.
+                a floor-by-floor cabin directory, and notify-when-free requests.
               </p>
             </div>
 
@@ -1584,7 +1584,7 @@ export default function LandingPage() {
                   <CheckCircle2 size={18} color="#86EFAC" style={{ flexShrink: 0, marginTop: '2px' }} />
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700 }}>Domain Whitelisting</div>
-                    <div style={{ fontSize: '12px', color: '#C8C5D3' }}>Restricted to @sfit.ac.in emails</div>
+                    <div style={{ fontSize: '12px', color: '#C8C5D3' }}>Sign-in limited to SFIT emails</div>
                   </div>
                 </div>
 
@@ -1599,8 +1599,8 @@ export default function LandingPage() {
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                   <CheckCircle2 size={18} color="#86EFAC" style={{ flexShrink: 0, marginTop: '2px' }} />
                   <div>
-                    <div style={{ fontSize: '14px', fontWeight: 700 }}>Zero Data Wipes</div>
-                    <div style={{ fontSize: '12px', color: '#C8C5D3' }}>Historical audit logs preserved forever</div>
+                    <div style={{ fontSize: '14px', fontWeight: 700 }}>Audit Trail</div>
+                    <div style={{ fontSize: '12px', color: '#C8C5D3' }}>Status logs are append-only</div>
                   </div>
                 </div>
 
