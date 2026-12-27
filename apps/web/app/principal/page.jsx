@@ -105,7 +105,7 @@ export default function PrincipalDashboardPage() {
           flexWrap: 'wrap',
           gap: '16px',
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <img
                 src="/icon.png"
@@ -190,6 +190,7 @@ export default function PrincipalDashboardPage() {
           {/* Main Navigation Tabs */}
           <div style={{
             display: 'flex',
+          flexWrap: 'wrap',
             alignItems: 'center',
             gap: '12px',
             marginBottom: '24px',

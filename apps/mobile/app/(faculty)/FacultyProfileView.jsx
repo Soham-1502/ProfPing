@@ -510,7 +510,7 @@ export default function FacultyProfileView({ onBack }) {
             <View style={styles.menuLabelCol}>
               <Text style={styles.menuLabel}>Auto-Reset Status</Text>
               <Text style={styles.menuSubLabel}>
-                {autoResetEnabled ? `Reverts to 'Not Signed' at ${revertTime}` : 'Disabled'}
+                {autoResetEnabled ? `Next broadcast expires to Off Campus at ${revertTime}` : 'Disabled'}
               </Text>
             </View>
             <Switch

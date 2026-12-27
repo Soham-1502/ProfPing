@@ -3,7 +3,7 @@
  * Live subscriptions and admin actions for the HOD and Principal portals.
  */
 import { ref, onValue, get, set, update } from 'firebase/database';
-import { DEFAULT_INSTITUTION_SETTINGS, DEPARTMENTS, STATUS_KEYS } from '@profping/shared';
+import { DEFAULT_INSTITUTION_SETTINGS, DEPARTMENTS, STATUS_KEYS, effectiveStatus } from '@profping/shared';
 import { db } from './firebase';
 import { DEMO_MODE } from './config';
 import { adminFetch } from './adminApi';
@@ -33,7 +33,7 @@ export function subscribeToDepartmentFaculty(department, callback) {
         .map(([uid, f]) => ({
           ...f,
           uid,
-          status: statuses[uid] || { state: STATUS_KEYS.OFF_CAMPUS, message: '', updatedAt: f.updatedAt || null },
+          status: effectiveStatus(statuses[uid]) || { state: STATUS_KEYS.OFF_CAMPUS, message: '', updatedAt: f.updatedAt || null },
           sampleLogs: Object.values(logs[uid] || {}),
         })),
     );
@@ -55,7 +55,11 @@ export function subscribeToDepartmentFaculty(department, callback) {
   const stopFaculty = onValue(ref(db, 'faculty'), (snap) => { faculty = snap.val() || {}; syncLogListeners(); emit(); }, onError('faculty'));
   const stopStatus = onValue(ref(db, 'status'), (snap) => { statuses = snap.val() || {}; emit(); }, onError('status'));
 
+  // Auto-reset times pass without any database change, so re-evaluate periodically.
+  const timer = setInterval(emit, 30000);
+
   return () => {
+    clearInterval(timer);
     stopFaculty();
     stopStatus();
     logListeners.forEach((stop) => stop());

@@ -1,9 +1,10 @@
 /** A faculty member's own profile, and the HOD's department overview. */
 import { ref, onValue, update } from 'firebase/database';
-import { DEFAULT_INSTITUTION_SETTINGS } from '@profping/shared';
+import { DEFAULT_INSTITUTION_SETTINGS, effectiveStatus } from '@profping/shared';
 import { db } from './firebase';
 import { DEMO_MODE } from './config';
-import { subscribeDemo, mutateDemo, demoSettings } from './demoStore';
+import { subscribeDemo, mutateDemo, readDemo, demoSettings } from './demoStore';
+import { withRefresh } from './refresh';
 
 // Everything else is managed by the HOD and rejected by the database rules.
 const EDITABLE = ['officeHours', 'intercom', 'photoURL', 'directoryVisibility'];
@@ -33,21 +34,22 @@ export function subscribeToDepartment(department, callback) {
       .filter(([, f]) => (f.department || '').toUpperCase() === department)
       .map(([uid, f]) => ({ ...f, uid }));
 
+  const current = (statuses) =>
+    Object.fromEntries(Object.entries(statuses).map(([uid, status]) => [uid, effectiveStatus(status)]));
+
   if (DEMO_MODE) {
-    return subscribeDemo(
-      (demo) => ({
-        roster: rosterOf(demo.faculty),
-        statuses: Object.fromEntries(Object.entries(demo.faculty).map(([uid, f]) => [uid, f.status])),
-        logs: { ...demo.logs },
-        settings: demoSettings,
-      }),
-      callback,
-    );
+    const snapshot = (demo) => ({
+      roster: rosterOf(demo.faculty).map((f) => ({ ...f, status: effectiveStatus(f.status) })),
+      statuses: current(Object.fromEntries(Object.entries(demo.faculty).map(([uid, f]) => [uid, f.status]))),
+      logs: { ...demo.logs },
+      settings: demoSettings,
+    });
+    return withRefresh(() => callback(snapshot(readDemo())), subscribeDemo(snapshot, callback));
   }
 
   const data = { roster: [], statuses: {}, logs: {}, settings: DEFAULT_INSTITUTION_SETTINGS };
   const logListeners = new Map();
-  const emit = () => callback({ ...data, logs: { ...data.logs } });
+  const emit = () => callback({ ...data, statuses: current(data.statuses), logs: { ...data.logs } });
   const fail = (e) => console.warn('Department:', e.message);
 
   const stops = [
@@ -64,5 +66,5 @@ export function subscribeToDepartment(department, callback) {
     onValue(ref(db, 'status'), (s) => { data.statuses = s.val() || {}; emit(); }, fail),
     onValue(ref(db, 'settings/institution'), (s) => { data.settings = { ...DEFAULT_INSTITUTION_SETTINGS, ...s.val() }; emit(); }, fail),
   ];
-  return () => [...stops, ...logListeners.values()].forEach((stop) => stop());
+  return withRefresh(emit, ...stops, () => logListeners.forEach((stop) => stop()));
 }
