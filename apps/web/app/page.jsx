@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/navigation';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../src/hooks/useAuth';
 import { STATUS_KEYS, STATUS_CONFIG } from '@profping/shared';

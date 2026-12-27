@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { adminFetch } from '../lib/adminApi';
 import { useAuth } from '../hooks/useAuth';
 import { DEPARTMENTS } from '@profping/shared';
 import { ShieldAlert, Trash2, AlertCircle, RefreshCw, CheckCircle2, UserPlus, Clock } from 'lucide-react';
@@ -26,7 +27,7 @@ export default function RoleManagementTable() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/roles');
+      const res = await adminFetch('/api/admin/roles');
       const data = await res.json();
       if (data.success && Array.isArray(data.hods)) {
         setHods(data.hods);
@@ -69,7 +70,7 @@ export default function RoleManagementTable() {
 
     setSubmittingAdd(true);
     try {
-      const res = await fetch('/api/admin/roles', {
+      const res = await adminFetch('/api/admin/roles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -77,8 +78,6 @@ export default function RoleManagementTable() {
           name,
           email,
           department,
-          callerEmail: user?.email,
-          callerRole: role,
         }),
       });
 
@@ -106,14 +105,12 @@ export default function RoleManagementTable() {
     setSuccessMsg(null);
 
     try {
-      const res = await fetch('/api/admin/roles', {
+      const res = await adminFetch('/api/admin/roles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'delete_hod',
           targetUid: hodToDelete.uid,
-          callerEmail: user?.email,
-          callerRole: role,
         }),
       });
 

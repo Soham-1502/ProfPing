@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { adminFetch } from '../../src/lib/adminApi';
+import { DEMO_MODE } from '../../src/lib/config';
 import { useAuth } from '../../src/hooks/useAuth';
 import { subscribeToDepartmentFaculty } from '../../src/lib/hodService';
 import LiveStatusTable from '../../src/components/LiveStatusTable';
@@ -21,7 +23,7 @@ export default function HodCommandCenterPage() {
 
   // Load institution target from settings
   useEffect(() => {
-    fetch('/api/admin/settings')
+    adminFetch('/api/admin/settings')
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.settings?.deskTargetHours) {
@@ -129,7 +131,7 @@ export default function HodCommandCenterPage() {
             fontWeight: 700,
           }}>
             <Radio size={14} className="animate-pulse" />
-            LIVE FIREBASE RTDB STREAM
+            {DEMO_MODE ? 'DEMO DATA' : 'LIVE STREAM'}
           </div>
           <span style={{ fontSize: '13px', color: '#4B4757' }}>
             Faculty status updates from mobile broadcaster apps reflect in real time with zero latency.

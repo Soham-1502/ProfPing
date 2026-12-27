@@ -7,7 +7,7 @@ import { Clock, Shield, Building, CheckCircle2, Save, AlertCircle } from 'lucide
 import { INSTITUTION } from '@profping/shared';
 
 export default function DepartmentSettingsPage() {
-  const { department, user } = useAuth();
+  const { department } = useAuth();
   const effectiveDept = department || 'CMPN';
 
   const [settings, setSettings] = useState(null);
@@ -31,17 +31,17 @@ export default function DepartmentSettingsPage() {
     async function loadSettings() {
       setLoading(true);
       try {
-        const res = await fetch('/api/admin/settings');
-        const data = await res.json();
-        if (data.success && data.settings) {
-          setHoursStart(data.settings.workStart || '08:30');
-          setHoursEnd(data.settings.workEnd || '17:30');
-          setDeskTargetHours(data.settings.deskTargetHours || 3.0);
-          setResetTime(data.settings.resetTime || '17:01');
-          setAutoResetOffCampus(data.settings.resetEnabled !== false);
-        }
+        const saved = await getDepartmentSettings(effectiveDept);
+        setSettings(saved);
+        setHoursStart(saved.hoursStart);
+        setHoursEnd(saved.hoursEnd);
+        setAutoResetOffCampus(saved.autoResetOffCampus !== false);
+        setHodOffice(saved.hodOffice);
+        setHodIntercom(saved.hodIntercom);
+        setAllowCustomNotes(saved.allowCustomStatusNotes !== false);
+        setRequireIntercom(saved.requireIntercomOnDesk !== false);
       } catch (e) {
-        console.warn('Failed to load institution settings:', e);
+        console.warn('Failed to load department settings:', e);
       }
       setLoading(false);
     }
@@ -65,7 +65,7 @@ export default function DepartmentSettingsPage() {
       };
 
       await updateDepartmentSettings(effectiveDept, payload);
-      setSuccessMessage('Department settings and automated reset rules successfully synchronized to Firebase.');
+      setSuccessMessage('Department settings and automated reset rules successfully saved.');
       setErrorMessage('');
       setTimeout(() => setSuccessMessage(''), 5000);
     } catch (err) {
