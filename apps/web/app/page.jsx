@@ -275,7 +275,7 @@ export default function LandingPage() {
                 alt="ProfPing"
                 style={{ height: '26px', width: 'auto', objectFit: 'contain' }}
               />
-              <span style={{
+              <span className="landing-badge" style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
@@ -293,7 +293,7 @@ export default function LandingPage() {
             </div>
 
             {/* Center: Navigation Links */}
-            <nav style={{
+            <nav className="landing-nav" style={{
               display: 'flex',
               alignItems: 'center',
               gap: '28px',
@@ -895,7 +895,7 @@ export default function LandingPage() {
                 borderRadius: '24px',
                 border: '1px solid #C8C5D3',
                 boxShadow: '0 16px 36px -8px rgba(25, 13, 74, 0.08)',
-                padding: '40px',
+                padding: 'clamp(16px, 5vw, 40px)',
               }}
             >
               {/* Left Column: Visual Mockup from Assets */}
@@ -908,6 +908,7 @@ export default function LandingPage() {
                 <div style={{
                   position: 'relative',
                   width: '320px',
+                  maxWidth: '100%',
                   height: '420px',
                   backgroundColor: '#FFFFFF',
                   borderRadius: '28px',
@@ -1186,7 +1187,7 @@ export default function LandingPage() {
               backgroundColor: '#FAF8FE',
               borderRadius: '20px',
               border: `2px solid ${currentSimState.borderColor}`,
-              padding: '28px',
+              padding: 'clamp(16px, 5vw, 28px)',
               boxShadow: '0 8px 24px -4px rgba(26, 25, 31, 0.06)',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>

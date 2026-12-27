@@ -202,3 +202,18 @@ a {
 .animate-pulse-dot {
   animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
+
+/* Landing header on small screens */
+@media (max-width: 900px) {
+  .landing-nav { display: none !important; }
+}
+
+@media (max-width: 540px) {
+  .landing-badge,
+  #nav-get-app { display: none !important; }
+}
+
+@media (max-width: 540px) {
+  /* grid items default to min-width: auto and would push past the screen */
+  .landing-showcase-grid > * { min-width: 0; }
+}
