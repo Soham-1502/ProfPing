@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, StatusBar } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, StatusBar, ScrollView, useWindowDimensions } from 'react-native';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 
 export default function ThemedAlertModal({
@@ -16,6 +16,8 @@ export default function ThemedAlertModal({
   options, // Array of { id, title, subtitle, onPress }
   children,
 }) {
+  const { height } = useWindowDimensions();
+
   if (!visible) return null;
 
   const handleClose = onSecondaryPress || onClose || onPrimaryPress;
@@ -101,7 +103,7 @@ export default function ThemedAlertModal({
 
           {/* Selectable Options if provided */}
           {Array.isArray(options) && options.length > 0 && (
-            <View style={styles.optionsList}>
+            <ScrollView style={[styles.optionsScroll, { maxHeight: height * 0.45 }]} contentContainerStyle={styles.optionsList}>
               {options.map((opt) => (
                 <TouchableOpacity
                   key={opt.id}
@@ -132,7 +134,7 @@ export default function ThemedAlertModal({
                   />
                 </TouchableOpacity>
               ))}
-            </View>
+            </ScrollView>
           )}
 
           {/* Custom Children */}
@@ -217,10 +219,13 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     paddingHorizontal: 4,
   },
-  optionsList: {
+  optionsScroll: {
     width: '100%',
-    gap: 8,
+    flexGrow: 0,
     marginBottom: 18,
+  },
+  optionsList: {
+    gap: 8,
   },
   optionItem: {
     width: '100%',

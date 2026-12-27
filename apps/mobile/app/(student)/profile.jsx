@@ -24,18 +24,12 @@ import {
   Inter_700Bold,
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
+import { DEPARTMENTS } from '@profping/shared';
 import { useAuth } from '../../src/context/AuthContext';
 import FloatingNavbar from '../../src/components/FloatingNavbar';
 import LogoutModal from '../../src/components/LogoutModal';
 import ThemedAlertModal from '../../src/components/ThemedAlertModal';
 import { getStarredFacultyUids } from '../../src/services/favoritesStorage';
-
-const DEPARTMENTS = [
-  { code: 'CMPN', name: 'Computer' },
-  { code: 'ECS', name: 'Electronics & CS' },
-  { code: 'INFT', name: 'Information Tech' },
-  { code: 'EXTC', name: 'Telecom' },
-];
 
 export default function StudentProfilePage() {
   const [fontsLoaded] = useFonts({
@@ -195,11 +189,11 @@ export default function StudentProfilePage() {
       icon: 'school',
       secondaryText: 'Cancel',
       options: DEPARTMENTS.map((d) => ({
-        id: d.code,
-        title: `${d.code} (${d.name})`,
-        subtitle: `Enrolled in ${d.code} Department`,
-        selected: studentDept === d.code,
-        onPress: () => changeDepartment(d.code),
+        id: d.id,
+        title: `${d.id} (${d.shortName})`,
+        subtitle: `Enrolled in ${d.id} Department`,
+        selected: studentDept === d.id,
+        onPress: () => changeDepartment(d.id),
       })),
       onPrimaryPress: closeAlert,
     });
@@ -442,15 +436,15 @@ export default function StudentProfilePage() {
                 <Text style={styles.inputSectionTitle}>DEPARTMENT *</Text>
                 <View style={styles.deptOptionsGrid}>
                   {DEPARTMENTS.map((d) => {
-                    const isSelected = editDept === d.code;
+                    const isSelected = editDept === d.id;
                     return (
                       <TouchableOpacity
-                        key={d.code}
+                        key={d.id}
                         style={[
                           styles.deptOptionCard,
                           isSelected && styles.deptOptionCardActive,
                         ]}
-                        onPress={() => setEditDept(d.code)}
+                        onPress={() => setEditDept(d.id)}
                       >
                         <Text
                           style={[
@@ -458,7 +452,7 @@ export default function StudentProfilePage() {
                             isSelected && styles.deptOptionCodeActive,
                           ]}
                         >
-                          {d.code}
+                          {d.id}
                         </Text>
                         <Text
                           style={[
@@ -467,7 +461,7 @@ export default function StudentProfilePage() {
                           ]}
                           numberOfLines={1}
                         >
-                          {d.name}
+                          {d.shortName}
                         </Text>
                       </TouchableOpacity>
                     );

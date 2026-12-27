@@ -23,7 +23,7 @@ import {
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
 import { useAuth } from '../../src/context/AuthContext';
-import { STATUS_KEYS } from '@profping/shared';
+import { STATUS_KEYS, DEPARTMENTS } from '@profping/shared';
 import { subscribeToLiveDirectory } from '../../src/services/directoryService';
 import { getStarredFacultyUids, toggleStarredFacultyUid } from '../../src/services/favoritesStorage';
 import { subscribeToStudentNotifyRequests, toggleNotifyWhenFree } from '../../src/services/notificationService';
@@ -93,6 +93,8 @@ function getFacultyUpdatedInfo(fac) {
     return { text: `Updated ${diffDays}d ago`, isStale: true };
   }
 }
+
+const CHIP_LABELS = { CMPN: 'Comp Sci', INFT: 'IT Dept' };
 
 export default function StudentHomeScreen() {
   const [fontsLoaded] = useFonts({
@@ -194,10 +196,7 @@ export default function StudentHomeScreen() {
     { id: 'ALL', label: 'All Faculty' },
     { id: 'HOD', label: 'HODs' },
     { id: 'STARRED', label: 'Starred', isStar: true },
-    { id: 'CMPN', label: 'Comp Sci' },
-    { id: 'INFT', label: 'IT Dept' },
-    { id: 'ECS', label: 'ECS Dept' },
-    { id: 'EXTC', label: 'EXTC Dept' },
+    ...DEPARTMENTS.map(({ id }) => ({ id, label: CHIP_LABELS[id] || `${id} Dept` })),
   ];
 
   // Filtered List
@@ -206,11 +205,7 @@ export default function StudentHomeScreen() {
       if (activeFilter === 'STARRED' && !starredUids.has(item.uid)) return false;
       if (activeFilter === 'HOD' && !item.isHod && item.role !== 'hod' && !(item.designation || '').toLowerCase().includes('hod')) return false;
       if (activeFilter !== 'ALL' && activeFilter !== 'STARRED' && activeFilter !== 'HOD') {
-        const itemDept = (item.department || '').toUpperCase();
-        if (activeFilter === 'CMPN' && !itemDept.includes('CMPN') && !itemDept.includes('COMP')) return false;
-        if (activeFilter === 'ECS' && !itemDept.includes('ECS')) return false;
-        if (activeFilter === 'INFT' && !itemDept.includes('INFT') && !itemDept.includes('IT')) return false;
-        if (activeFilter === 'EXTC' && !itemDept.includes('EXTC')) return false;
+        if ((item.department || '').toUpperCase() !== activeFilter) return false;
       }
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
@@ -430,53 +425,23 @@ export default function StudentHomeScreen() {
                   {
                     id: 'HOD',
                     title: 'Department HODs (All Branches)',
-                    subtitle: 'CMPN, INFT, ECS, EXTC Department Heads',
+                    subtitle: 'Heads of every department',
                     selected: activeFilter === 'HOD',
                     onPress: () => {
                       setActiveFilter('HOD');
                       closeAlert();
                     },
                   },
-                  {
-                    id: 'CMPN',
-                    title: 'Computer Engineering (CMPN)',
-                    subtitle: 'Faculty in Computer Engineering',
-                    selected: activeFilter === 'CMPN',
+                  ...DEPARTMENTS.map((d) => ({
+                    id: d.id,
+                    title: `${d.name} (${d.id})`,
+                    subtitle: `Faculty in ${d.name}`,
+                    selected: activeFilter === d.id,
                     onPress: () => {
-                      setActiveFilter('CMPN');
+                      setActiveFilter(d.id);
                       closeAlert();
                     },
-                  },
-                  {
-                    id: 'INFT',
-                    title: 'Information Technology (INFT)',
-                    subtitle: 'Faculty in Information Technology',
-                    selected: activeFilter === 'INFT',
-                    onPress: () => {
-                      setActiveFilter('INFT');
-                      closeAlert();
-                    },
-                  },
-                  {
-                    id: 'EXTC',
-                    title: 'Electronics & Telecom (EXTC)',
-                    subtitle: 'Faculty in Electronics & Telecom',
-                    selected: activeFilter === 'EXTC',
-                    onPress: () => {
-                      setActiveFilter('EXTC');
-                      closeAlert();
-                    },
-                  },
-                  {
-                    id: 'ECS',
-                    title: 'Electronics & Computer Sci (ECS)',
-                    subtitle: 'Faculty in Electronics & Computer Sci',
-                    selected: activeFilter === 'ECS',
-                    onPress: () => {
-                      setActiveFilter('ECS');
-                      closeAlert();
-                    },
-                  },
+                  })),
                 ],
               });
             }}

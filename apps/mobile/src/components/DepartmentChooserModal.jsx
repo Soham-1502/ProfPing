@@ -1,18 +1,23 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, StatusBar } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, StatusBar, ScrollView, useWindowDimensions } from 'react-native';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
+import { DEPARTMENTS } from '@profping/shared';
 
-const DEPARTMENTS = [
-  { id: 'CMPN', name: 'Computer Engineering', icon: 'laptop-code', code: 'CMPN' },
-  { id: 'INFT', name: 'Information Technology', icon: 'server', code: 'INFT' },
-  { id: 'EXTC', name: 'Electronics & Telecom', icon: 'broadcast-tower', code: 'EXTC' },
-  { id: 'ECS', name: 'Electronics & Computer Sci', icon: 'microchip', code: 'ECS' },
-];
+const ICONS = {
+  CMPN: 'laptop-code',
+  INFT: 'server',
+  ECS: 'microchip',
+  EXTC: 'broadcast-tower',
+  ELEC: 'bolt',
+  MECH: 'cogs',
+  ASH: 'flask',
+};
 
 export default function DepartmentChooserModal({ visible, onSelectDepartment }) {
   const [selected, setSelected] = useState('CMPN');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const { height } = useWindowDimensions();
 
   if (!visible) return null;
 
@@ -44,7 +49,8 @@ export default function DepartmentChooserModal({ visible, onSelectDepartment }) 
             Please select your enrolled engineering department. You can change this later from your Profile.
           </Text>
 
-          <View style={styles.deptList}>
+          {/* Scrolls so the confirm button stays on screen on short phones. */}
+          <ScrollView style={[styles.deptScroll, { maxHeight: height * 0.42 }]} contentContainerStyle={styles.deptList}>
             {DEPARTMENTS.map((dept) => {
               const isSelected = selected === dept.id;
               return (
@@ -59,14 +65,14 @@ export default function DepartmentChooserModal({ visible, onSelectDepartment }) 
                 >
                   <View style={[styles.deptIconBox, isSelected && styles.deptIconBoxActive]}>
                     <FontAwesome5
-                      name={dept.icon}
+                      name={ICONS[dept.id]}
                       size={15}
                       color={isSelected ? '#FFFFFF' : '#4326B6'}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.deptCode, isSelected && styles.deptCodeActive]}>
-                      {dept.code}
+                      {dept.id}
                     </Text>
                     <Text style={styles.deptName}>{dept.name}</Text>
                   </View>
@@ -76,7 +82,7 @@ export default function DepartmentChooserModal({ visible, onSelectDepartment }) 
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
 
           {!!error && <Text style={styles.errorText}>{error}</Text>}
 
@@ -143,10 +149,13 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     paddingHorizontal: 8,
   },
-  deptList: {
+  deptScroll: {
     width: '100%',
-    gap: 10,
+    flexGrow: 0,
     marginBottom: 22,
+  },
+  deptList: {
+    gap: 10,
   },
   deptOption: {
     width: '100%',
