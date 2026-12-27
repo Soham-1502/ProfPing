@@ -16,7 +16,9 @@ import {
 import { useRouter } from 'expo-router';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { subscribeToOwnProfile, updateOwnProfile, updateOwnPreferences } from '../../src/services/facultyService';
+import { DEMO_MODE } from '../../src/services/config';
 import safeStorage from '../../src/services/safeStorage';
+import { cabinLabel } from '@profping/shared';
 import { useAuth } from '../../src/context/AuthContext';
 import { useFaculty } from '../../src/context/FacultyContext';
 import LogoutModal from '../../src/components/LogoutModal';
@@ -163,7 +165,7 @@ export default function FacultyProfileView({ onBack }) {
   const handleLockedFieldPress = (fieldName) => {
     showAlert({
       title: 'Institutional Data Locked',
-      message: `"${fieldName}" is verified institutional data managed centrally by the Registrar and Department HOD.\n\nChanges must be requested through administrative channels.`,
+      message: `"${fieldName}" is institutional data managed by the Department HOD.\n\nChanges must be requested through administrative channels.`,
       type: 'locked',
       primaryText: 'Understood',
     });
@@ -177,15 +179,13 @@ export default function FacultyProfileView({ onBack }) {
     user?.name ||
     (user?.email ? user.email.split('@')[0].split('.').map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(' ') : 'Faculty Member');
 
-  const currentDept = (dbFaculty?.department || department || 'CMPN').toUpperCase();
-  const designation = dbFaculty?.designation || (role === 'hod' ? 'Professor & HOD' : 'Associate Professor');
-  const facultyDeptText = `${designation} • ${currentDept} Dept`;
-  const facultyEmail = dbFaculty?.email || user?.email || 'faculty@sfit.ac.in';
-  const facultyIdText = dbFaculty?.facultyId || dbFaculty?.uid || `SFIT-${currentDept}-FAC`;
-  const cabinText = dbFaculty?.cabin
-    ? `${dbFaculty.cabin}${dbFaculty.floor ? ` • ${dbFaculty.floor}` : ''}${dbFaculty.wing ? ` (${dbFaculty.wing})` : ''}`
-    : 'Hall No. 301 • Table 1';
-  const displayOfficeHours = dbFaculty?.officeHours || officeHours || '09:00 AM - 05:00 PM';
+  const currentDept = (dbFaculty?.department || department || '').toUpperCase();
+  const designation = dbFaculty?.designation || (role === 'hod' ? 'Professor & HOD' : 'Faculty');
+  const facultyDeptText = currentDept ? `${designation} • ${currentDept} Dept` : designation;
+  const facultyEmail = dbFaculty?.email || user?.email || '';
+  const facultyIdText = dbFaculty?.facultyId || 'Not set';
+  const cabinText = cabinLabel(dbFaculty);
+  const displayOfficeHours = dbFaculty?.officeHours || officeHours || 'Not set';
   const displayIntercom = dbFaculty?.intercom || intercomExt || 'Ext. N/A';
   const currentPhoto = dbFaculty?.photoURL || dbFaculty?.photoUrl || user?.photoURL || null;
 
@@ -371,7 +371,7 @@ export default function FacultyProfileView({ onBack }) {
 
             <View style={styles.statCol}>
               <Text style={styles.statNumberGreen}>Active</Text>
-              <Text style={styles.statLabel}>Firebase Live</Text>
+              <Text style={styles.statLabel}>{DEMO_MODE ? 'Demo Data' : 'Account'}</Text>
             </View>
           </View>
         </View>
@@ -380,7 +380,7 @@ export default function FacultyProfileView({ onBack }) {
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionHeading}>CABIN & ACCOUNT DETAILS</Text>
           <Text style={styles.hodNoticeText}>
-            {role === 'hod' ? 'Official institutional records • Verified by Registrar' : 'Institutional data set by HOD'}
+            {role === 'hod' ? 'Official institutional records' : 'Institutional data set by HOD'}
           </Text>
         </View>
         <View style={styles.groupedCard}>

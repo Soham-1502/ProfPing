@@ -25,8 +25,9 @@ import {
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
 import { useAuth } from '../../src/context/AuthContext';
-import { STATUS_KEYS } from '@profping/shared';
+import { STATUS_KEYS, cabinLabel } from '@profping/shared';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { subscribeToOwnProfile } from '../../src/services/facultyService';
 import FacultyProfileView from './FacultyProfileView';
 import LogoutModal from '../../src/components/LogoutModal';
 import ThemedAlertModal from '../../src/components/ThemedAlertModal';
@@ -139,6 +140,7 @@ export default function FacultyHomeScreen({ initialTab = 'home' }) {
   const [broadcasting, setBroadcasting] = useState(false);
   const [broadcastBannerSuccess, setBroadcastBannerSuccess] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
+  const [ownRecord, setOwnRecord] = useState(null);
 
   // Temporary typing area note state
   const [typingNote, setTypingNote] = useState('');
@@ -183,6 +185,9 @@ export default function FacultyHomeScreen({ initialTab = 'home' }) {
     await logout();
     router.replace('/(auth)/login');
   };
+
+  // Own directory entry, for the job title and cabin.
+  useEffect(() => subscribeToOwnProfile(user?.uid, setOwnRecord), [user?.uid]);
 
   // Handle 1-Tap status button tap:
   // Checks if text is typed -> sends together with status and immediately empties text box.
@@ -238,7 +243,7 @@ export default function FacultyHomeScreen({ initialTab = 'home' }) {
     user?.displayName ||
     user?.name ||
     (user?.email ? user.email.split('@')[0].split('.').map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(' ') : 'Faculty Member');
-  const designation = role === 'hod' ? 'Professor & HOD' : 'Associate Professor';
+  const designation = ownRecord?.designation || (role === 'hod' ? 'Professor & HOD' : 'Faculty');
   const facultyDept = department ? `${designation} • ${department} Dept` : `${designation} • SFIT`;
 
   if (!fontsLoaded) {
@@ -322,7 +327,7 @@ export default function FacultyHomeScreen({ initialTab = 'home' }) {
                 <View style={styles.locationPill}>
                   <FontAwesome5 name="map-marker-alt" size={10} color="#4326B6" style={{ marginRight: 5 }} />
                   <Text style={styles.locationText}>
-                    {role === 'hod' ? `Room 301 • ${department || 'CMPN'} HOD Office` : 'Hall No. 301 • Table 1'}
+                    {cabinLabel(ownRecord)}
                   </Text>
                 </View>
               </View>

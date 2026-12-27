@@ -580,7 +580,7 @@ export default function StudentHomeScreen() {
                         fac.lectureRoom && { color: '#2563EB' },
                       ]}
                     >
-                      {fac.lectureRoom || fac.cabin || `${fac.department || 'SFIT'} Cabin`}
+                      {fac.lectureRoom || fac.cabin || 'Cabin not set'}
                     </Text>
                   </View>
 

@@ -492,7 +492,7 @@ export default function HodDepartmentScreen() {
                         style={{ marginRight: 5 }}
                       />
                       <Text style={styles.cardLocationText}>
-                        {fac.cabin || `${effectiveDept} Cabin`}
+                        {fac.cabin || 'Cabin not set'}
                       </Text>
                     </View>
 

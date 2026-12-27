@@ -299,7 +299,7 @@ export default function StudentFavoritesPage() {
                       <View style={styles.statusPillRow}>
                         <View style={styles.cabinBadge}>
                           <Ionicons name="location-outline" size={11} color="#4326B6" style={{ marginRight: 3 }} />
-                          <Text style={styles.cabinText}>{fac.cabin || 'Cabin 301'}</Text>
+                          <Text style={styles.cabinText}>{fac.cabin || 'Cabin not set'}</Text>
                         </View>
 
                         <View
