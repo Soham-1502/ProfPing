@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decideRole, isValidStaffEmail, emailKey } from '../src/roles.js';
+import { decideRole, isValidStaffEmail, emailKey, directoryChanges } from '../src/roles.js';
 
 test('unknown staff are denied, whatever the email prefix says', () => {
   for (const email of ['principal.fake@sfit.ac.in', 'hod.cmpn@sfit.ac.in', 'faculty.x@sfit.ac.in']) {
@@ -40,4 +40,11 @@ test('staff email validation rejects path characters', () => {
   assert.ok(!isValidStaffEmail('a/b@sfit.ac.in'));
   assert.ok(!isValidStaffEmail('a@student.sfit.ac.in'));
   assert.equal(emailKey('A.B@sfit.ac.in'), 'a_b_at_sfit_ac_in');
+});
+
+test('Promotion to HOD updates the directory entry once', () => {
+  const entry = { role: 'faculty', department: 'CMPN', designation: 'Assistant Professor' };
+  const hod = { role: 'hod', department: 'CMPN' };
+  assert.deepEqual(directoryChanges(entry, hod), { ...hod, designation: 'Professor & HOD' });
+  assert.equal(directoryChanges({ ...entry, role: 'hod' }, hod), null);
 });
