@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../../src/hooks/useAuth';
+import { useInstitutionSettings } from '../../../src/lib/useInstitutionSettings';
 import { getDepartmentSettings, updateDepartmentSettings } from '../../../src/lib/hodService';
 import { Clock, Shield, Building, CheckCircle2, Save, AlertCircle } from 'lucide-react';
 import { INSTITUTION } from '@profping/shared';
@@ -17,10 +18,7 @@ export default function DepartmentSettingsPage() {
   const [errorMessage, setErrorMessage] = useState('');
 
   // Form Fields
-  const [hoursStart, setHoursStart] = useState('08:30');
-  const [hoursEnd, setHoursEnd] = useState('17:30');
-  const [deskTargetHours, setDeskTargetHours] = useState(3.0);
-  const [resetTime, setResetTime] = useState('17:01');
+  const { workStart, workEnd, deskTargetHours, resetTime } = useInstitutionSettings();
   const [autoResetOffCampus, setAutoResetOffCampus] = useState(true);
   const [hodOffice, setHodOffice] = useState('Room 301, 3rd Floor Main Building');
   const [hodIntercom, setHodIntercom] = useState('Ext. 3010');
@@ -33,8 +31,6 @@ export default function DepartmentSettingsPage() {
       try {
         const saved = await getDepartmentSettings(effectiveDept);
         setSettings(saved);
-        setHoursStart(saved.hoursStart);
-        setHoursEnd(saved.hoursEnd);
         setAutoResetOffCampus(saved.autoResetOffCampus !== false);
         setHodOffice(saved.hodOffice);
         setHodIntercom(saved.hodIntercom);
@@ -54,10 +50,7 @@ export default function DepartmentSettingsPage() {
     try {
       const payload = {
         ...settings,
-        hoursStart,
-        hoursEnd,
         autoResetOffCampus,
-        autoResetTime: '17:01',
         hodOffice,
         hodIntercom,
         allowCustomStatusNotes: allowCustomNotes,
@@ -167,7 +160,7 @@ export default function DepartmentSettingsPage() {
               </label>
               <input
                 type="time"
-                value={hoursStart}
+                value={workStart}
                 disabled
                 style={{
                   width: '100%',
@@ -189,7 +182,7 @@ export default function DepartmentSettingsPage() {
               </label>
               <input
                 type="time"
-                value={hoursEnd}
+                value={workEnd}
                 disabled
                 style={{
                   width: '100%',

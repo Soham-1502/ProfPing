@@ -12,26 +12,29 @@ import {
   CartesianGrid,
   ReferenceLine,
 } from 'recharts';
-import { calculateDailyDeskHours } from '@profping/shared';
+import { DEFAULT_INSTITUTION_SETTINGS, calculateDailyDeskHours } from '@profping/shared';
+import { formatTime } from '../lib/useInstitutionSettings';
 
 /** Averages the days in the past week on which the person actually logged a status. */
-function averageOfLastWeek(logs = []) {
+function averageOfLastWeek(logs = [], settings) {
   const days = [];
   for (let back = 0; back < 7; back++) {
     const date = new Date();
     date.setDate(date.getDate() - back);
     if (!logs.some((l) => new Date(l.timestamp).toDateString() === date.toDateString())) continue;
-    days.push(calculateDailyDeskHours(logs, date).stateDurationsHours);
+    days.push(calculateDailyDeskHours(logs, date, { settings }).stateDurationsHours);
   }
   const mean = (key) => (days.length ? Math.round((days.reduce((sum, d) => sum + d[key], 0) / days.length) * 10) / 10 : 0);
   return { available: mean('available'), in_lecture: mean('in_lecture'), busy: mean('busy') };
 }
 
-export default function DeskHourChart({ facultyList = [], title = 'Faculty Desk-Hour Telemetry' }) {
+export default function DeskHourChart({ facultyList = [], title = 'Faculty Desk-Hour Telemetry', settings = DEFAULT_INSTITUTION_SETTINGS }) {
+  const target = settings.deskTargetHours;
+  const workingHours = `${formatTime(settings.workStart)} – ${formatTime(settings.workEnd)}`;
   const [dateRange, setDateRange] = useState('today'); // 'today' | '7days'
 
   const chartData = facultyList.map((f) => {
-    const hours = dateRange === '7days' ? averageOfLastWeek(f.sampleLogs) : f.stateDurations || {};
+    const hours = dateRange === '7days' ? averageOfLastWeek(f.sampleLogs, settings) : f.stateDurations || {};
     return {
       name: f.name.replace('Prof. ', '').replace('Dr. ', '').split(' ')[0],
       fullName: f.name,
@@ -58,8 +61,8 @@ export default function DeskHourChart({ facultyList = [], title = 'Faculty Desk-
           </h3>
           <p style={{ fontSize: '13px', color: '#4B4757', margin: '4px 0 0' }}>
             {dateRange === 'today'
-              ? 'Daily duration breakdown clipped to working hours (8:30 AM – 5:30 PM)'
-              : '7-day average daily duration breakdown clipped to working hours (8:30 AM – 5:30 PM)'}
+              ? `Daily duration breakdown clipped to working hours (${workingHours})`
+              : `7-day average daily duration breakdown clipped to working hours (${workingHours})`}
           </p>
         </div>
 
@@ -115,7 +118,7 @@ export default function DeskHourChart({ facultyList = [], title = 'Faculty Desk-
             color: '#14532D',
             fontWeight: 700,
           }}>
-            Target: ≥ 3.0 hrs Availability
+            Target: ≥ {target} hrs Availability
           </div>
         </div>
       </div>
@@ -126,7 +129,7 @@ export default function DeskHourChart({ facultyList = [], title = 'Faculty Desk-
             <CartesianGrid strokeDasharray="3 3" stroke="#E9E7F1" />
             <XAxis dataKey="name" stroke="#4B4757" fontSize={12} tickLine={false} />
             <YAxis stroke="#4B4757" fontSize={12} tickLine={false} unit="h" />
-            <ReferenceLine y={3.0} stroke="#15803D" strokeDasharray="4 4" label={{ value: '3.0h Target', fill: '#15803D', fontSize: 11, position: 'insideTopRight' }} />
+            <ReferenceLine y={target} ifOverflow="extendDomain" stroke="#15803D" strokeDasharray="4 4" label={{ value: `${target}h Target`, fill: '#15803D', fontSize: 11, position: 'insideTopRight' }} />
             <Tooltip
               contentStyle={{
                 backgroundColor: '#FFFFFF',

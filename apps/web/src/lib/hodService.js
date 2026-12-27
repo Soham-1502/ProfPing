@@ -3,7 +3,7 @@
  * Live subscriptions and admin actions for the HOD and Principal portals.
  */
 import { ref, onValue, get, set, update } from 'firebase/database';
-import { DEFAULT_INSTITUTION_SETTINGS, DEPARTMENTS, STATUS_KEYS, effectiveStatus } from '@profping/shared';
+import { DEPARTMENTS, STATUS_KEYS, effectiveStatus } from '@profping/shared';
 import { db } from './firebase';
 import { DEMO_MODE } from './config';
 import { adminFetch } from './adminApi';
@@ -141,8 +141,6 @@ export async function getDepartmentSettings(department) {
   return {
     department,
     departmentName: DEPARTMENTS.find((d) => d.id === department)?.name || department,
-    hoursStart: DEFAULT_INSTITUTION_SETTINGS.workStart,
-    hoursEnd: DEFAULT_INSTITUTION_SETTINGS.workEnd,
     autoResetOffCampus: true,
     allowCustomStatusNotes: true,
     requireIntercomOnDesk: true,

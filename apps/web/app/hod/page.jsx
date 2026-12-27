@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { adminFetch } from '../../src/lib/adminApi';
 import { DEMO_MODE } from '../../src/lib/config';
 import { useAuth } from '../../src/hooks/useAuth';
 import { subscribeToDepartmentFaculty } from '../../src/lib/hodService';
+import { useInstitutionSettings } from '../../src/lib/useInstitutionSettings';
 import LiveStatusTable from '../../src/components/LiveStatusTable';
 import DeskHourChart from '../../src/components/DeskHourChart';
 import { enrichWithDeskHours } from '../../src/lib/dashboardService';
@@ -19,19 +19,7 @@ export default function HodCommandCenterPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterState, setFilterState] = useState('ALL');
-  const [institutionTargetHours, setInstitutionTargetHours] = useState(3.0);
-
-  // Load institution target from settings
-  useEffect(() => {
-    adminFetch('/api/admin/settings')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.settings?.deskTargetHours) {
-          setInstitutionTargetHours(Number(data.settings.deskTargetHours));
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const settings = useInstitutionSettings();
 
   useEffect(() => {
     setLoading(true);
@@ -46,8 +34,8 @@ export default function HodCommandCenterPage() {
 
   // Enrich with desk hour analytics
   const facultyList = useMemo(() => {
-    return enrichWithDeskHours(rawFaculty);
-  }, [rawFaculty]);
+    return enrichWithDeskHours(rawFaculty, settings);
+  }, [rawFaculty, settings]);
 
   // Aggregate departmental metrics (Section 6: Department Faculty, Available, In Lecture, Meeting Target)
   const stats = useMemo(() => {
@@ -64,10 +52,7 @@ export default function HodCommandCenterPage() {
       else if (state === STATUS_KEYS.BUSY) busy++;
       else offCampus++;
 
-      const hours = typeof f.deskHours === 'number' ? f.deskHours : 0;
-      if (hours >= institutionTargetHours || f.compliance === 'COMPLIANT') {
-        compliant++;
-      }
+      if (f.compliance === 'COMPLIANT') compliant++;
     });
 
     const total = facultyList.length;
@@ -80,7 +65,7 @@ export default function HodCommandCenterPage() {
       compliant,
       complianceRate: total > 0 ? Math.round((compliant / total) * 100) : 0,
     };
-  }, [facultyList, institutionTargetHours]);
+  }, [facultyList]);
 
   // Filtered list for table
   const filteredList = useMemo(() => {
@@ -140,7 +125,7 @@ export default function HodCommandCenterPage() {
 
         <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <Clock size={13} color="#492FB1" />
-          Desk Target: <strong>{institutionTargetHours} hrs / day</strong> (Set by Principal)
+          Desk Target: <strong>{settings.deskTargetHours} hrs / day</strong> (Set by Principal)
         </div>
       </div>
 
@@ -256,7 +241,7 @@ export default function HodCommandCenterPage() {
               {stats.complianceRate}% Rate
             </span>
             <span style={{ fontSize: '12px', color: '#4B4757' }}>
-              ≥ {institutionTargetHours} hrs desk presence
+              ≥ {settings.deskTargetHours} hrs desk presence
             </span>
           </div>
         </div>
@@ -333,6 +318,7 @@ export default function HodCommandCenterPage() {
       <div style={{ marginBottom: '24px' }}>
         <DeskHourChart
           facultyList={facultyList}
+          settings={settings}
           title={`${effectiveDept} Faculty Desk-Hour Analysis`}
         />
       </div>
