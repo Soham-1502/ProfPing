@@ -15,8 +15,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
-import { ref, onValue, update } from 'firebase/database';
-import { db } from '../../src/services/firebase';
+import { subscribeToOwnProfile, updateOwnProfile, updateOwnPreferences } from '../../src/services/facultyService';
 import safeStorage from '../../src/services/safeStorage';
 import { useAuth } from '../../src/context/AuthContext';
 import { useFaculty } from '../../src/context/FacultyContext';
@@ -93,79 +92,37 @@ export default function FacultyProfileView({ onBack }) {
     setAlertConfig((prev) => ({ ...prev, visible: false }));
   };
 
-  // ── Sync with Firebase Realtime Database ─────────────────────────────────
-  useEffect(() => {
-    if (!user?.email) return;
-    const normalizedEmail = (user.email || '').toLowerCase().trim();
+  useEffect(
+    () =>
+      subscribeToOwnProfile(user?.uid, (data) => {
+        setDbFaculty(data);
+        if (data.officeHours) setOfficeHours(data.officeHours);
+        if (data.intercom) setIntercomExt(data.intercom);
+      }),
+    [user?.uid],
+  );
 
-    // 1. Listen to users/{user.uid}
-    let userUnsub = null;
-    if (user?.uid) {
-      const userRef = ref(db, `users/${user.uid}`);
-      userUnsub = onValue(userRef, (snap) => {
-        if (snap.exists()) {
-          const val = snap.val() || {};
-          setDbFaculty((prev) => ({ ...prev, ...val }));
-          if (val.officeHours) setOfficeHours(val.officeHours);
-          if (val.intercom) setIntercomExt(val.intercom);
-        }
-      });
+  const saveProfile = async (changes) => {
+    try {
+      await updateOwnProfile(user?.uid, changes);
+    } catch (err) {
+      showAlert({ title: 'Not Saved', message: err.message, type: 'error' });
     }
-
-    // 2. Listen to faculty/ directory in database
-    const facultyRef = ref(db, 'faculty');
-    const facUnsub = onValue(facultyRef, (snap) => {
-      if (snap.exists()) {
-        const allFac = snap.val() || {};
-        const match = Object.entries(allFac).find(
-          ([key, f]) =>
-            key === profile?.directoryUid ||
-            key === profile?.facultyUid ||
-            (f?.email || '').toLowerCase().trim() === normalizedEmail ||
-            f?.authUid === user?.uid
-        );
-        if (match) {
-          const [facKey, fData] = match;
-          setDbFaculty((prev) => ({
-            ...prev,
-            ...fData,
-            facKey,
-          }));
-          if (fData.officeHours) setOfficeHours(fData.officeHours);
-          if (fData.intercom) setIntercomExt(fData.intercom);
-        }
-      }
-    });
-
-    return () => {
-      if (typeof userUnsub === 'function') userUnsub();
-      if (typeof facUnsub === 'function') facUnsub();
-    };
-  }, [user?.uid, user?.email]);
+  };
 
   // Preference setters
   const setAppNotifications = async (val) => {
     setAppNotificationsState(val);
     safeStorage.setItem(STORAGE_KEY_NOTIFS, JSON.stringify(val));
-    if (user?.uid) {
-      try {
-        await update(ref(db, `users/${user.uid}/preferences`), { notifications: val });
-      } catch (_) {}
-    }
+    try {
+      await updateOwnPreferences(user?.uid, { notifications: val });
+    } catch (_) {}
   };
 
   const setDirectoryVisibility = async (val) => {
     setDirectoryVisibilityState(val);
     safeStorage.setItem(STORAGE_KEY_VISIBILITY, JSON.stringify(val));
-    if (user?.uid) {
-      try {
-        await update(ref(db, `users/${user.uid}/preferences`), { directoryVisibility: val });
-        const facKey = dbFaculty?.facKey || profile?.directoryUid;
-        if (facKey) {
-          await update(ref(db, `faculty/${facKey}`), { directoryVisibility: val });
-        }
-      } catch (_) {}
-    }
+    await saveProfile({ directoryVisibility: val });
   };
 
   // Save Office Hours to Firebase RTDB
@@ -176,18 +133,7 @@ export default function FacultyProfileView({ onBack }) {
     safeStorage.setItem(STORAGE_KEY_OFFICE_HOURS, clean);
     setEditHoursModalVisible(false);
 
-    try {
-      const updates = { officeHours: clean, updatedAt: Date.now() };
-      if (user?.uid) {
-        await update(ref(db, `users/${user.uid}`), updates);
-      }
-      const facKey = dbFaculty?.facKey || profile?.directoryUid || profile?.facultyUid;
-      if (facKey) {
-        await update(ref(db, `faculty/${facKey}`), updates);
-      }
-    } catch (err) {
-      console.warn('Firebase faculty office hours sync note:', err.message);
-    }
+    await saveProfile({ officeHours: clean });
   };
 
   // Save Intercom Extension to Firebase RTDB
@@ -201,18 +147,7 @@ export default function FacultyProfileView({ onBack }) {
     safeStorage.setItem(STORAGE_KEY_INTERCOM, clean);
     setEditIntercomModalVisible(false);
 
-    try {
-      const updates = { intercom: clean, updatedAt: Date.now() };
-      if (user?.uid) {
-        await update(ref(db, `users/${user.uid}`), updates);
-      }
-      const facKey = dbFaculty?.facKey || profile?.directoryUid || profile?.facultyUid;
-      if (facKey) {
-        await update(ref(db, `faculty/${facKey}`), updates);
-      }
-    } catch (err) {
-      console.warn('Firebase faculty intercom sync note:', err.message);
-    }
+    await saveProfile({ intercom: clean });
   };
 
   // Save Photo URL to Firebase RTDB
@@ -220,18 +155,7 @@ export default function FacultyProfileView({ onBack }) {
     const clean = (url || '').trim();
     setEditPhotoModalVisible(false);
 
-    try {
-      const updates = { photoURL: clean || null, photoUrl: clean || null, updatedAt: Date.now() };
-      if (user?.uid) {
-        await update(ref(db, `users/${user.uid}`), updates);
-      }
-      const facKey = dbFaculty?.facKey || profile?.directoryUid || profile?.facultyUid;
-      if (facKey) {
-        await update(ref(db, `faculty/${facKey}`), updates);
-      }
-    } catch (err) {
-      console.warn('Firebase faculty photo sync note:', err.message);
-    }
+    await saveProfile({ photoURL: clean || null });
   };
 
   // Lock Handler for Core Institutional Data

@@ -11,6 +11,7 @@
         "pid": { ".write": "auth != null && auth.uid === $uid && data.parent().exists()", ".validate": "newData.isString() && newData.val().matches(/^([0-9]{6})?$/)" },
         "hasDeclaredDept": { ".write": "auth != null && auth.uid === $uid && data.parent().exists()", ".validate": "newData.isBoolean()" },
         "department": { ".write": "auth != null && auth.uid === $uid && auth.token.role === 'student' && data.parent().exists()", ".validate": "newData.isString() && newData.val().matches(/^(CMPN|INFT|ECS|EXTC|ELEC|MECH|ASH)$/)" },
+        "preferences": { ".write": "auth != null && auth.uid === $uid && data.parent().exists()", "notifications": { ".validate": "newData.isBoolean()" }, "directoryVisibility": { ".validate": "newData.isBoolean()" }, "$other": { ".validate": false } },
         "is_active": { ".write": "auth != null && auth.token.email_verified === true && data.parent().child('role').val() === 'student' && (auth.token.role === 'principal' || (auth.token.role === 'hod' && auth.token.department === data.parent().child('department').val()))", ".validate": "newData.isBoolean()" }
       }
     },
@@ -24,6 +25,7 @@
       ".write": false,
       ".indexOn": ["email"],
       "$uid": {
+        "directoryVisibility": { ".write": "auth != null && auth.uid === $uid && (auth.token.role === 'faculty' || auth.token.role === 'hod') && data.parent().exists() && root.child('users/' + auth.uid + '/is_active').val() !== false", ".validate": "newData.isBoolean()" },
         "officeHours": { ".write": "auth != null && auth.uid === $uid && (auth.token.role === 'faculty' || auth.token.role === 'hod') && data.parent().exists() && root.child('users/' + auth.uid + '/is_active').val() !== false", ".validate": "newData.isString() && newData.val().length <= 100" },
         "intercom": { ".write": "auth != null && auth.uid === $uid && (auth.token.role === 'faculty' || auth.token.role === 'hod') && data.parent().exists() && root.child('users/' + auth.uid + '/is_active').val() !== false", ".validate": "newData.isString() && newData.val().length <= 30" },
         "photoURL": { ".write": "auth != null && auth.uid === $uid && (auth.token.role === 'faculty' || auth.token.role === 'hod') && data.parent().exists() && root.child('users/' + auth.uid + '/is_active').val() !== false", ".validate": "newData.isString() && newData.val().length <= 2000 && newData.val().beginsWith('https://')" }

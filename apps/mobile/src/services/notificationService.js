@@ -1,71 +1,45 @@
-import { ref, set, remove, onValue, off } from 'firebase/database';
-import { db } from './firebase';
-
 /**
- * Subscribes to notify requests placed by a specific student.
- * Calls callback with a Set of faculty UIDs.
+ * "Notify when free" requests. This records the request only; delivering a push
+ * notification needs a server-side sender, which is not built yet.
  */
+import { ref, get, set, remove, onValue } from 'firebase/database';
+import { db } from './firebase';
+import { DEMO_MODE } from './config';
+import { subscribeDemo, mutateDemo, readDemo } from './demoStore';
+
 export function subscribeToStudentNotifyRequests(studentUid, callback) {
   if (!studentUid) {
     callback(new Set());
     return () => {};
   }
-
-  const notifyRootRef = ref(db, 'notifyRequests');
-  const unsub = onValue(notifyRootRef, (snapshot) => {
-    const data = snapshot.val() || {};
-    const requestedFaculty = new Set();
-
-    Object.entries(data).forEach(([facultyUid, studentMap]) => {
-      if (studentMap && studentMap[studentUid]) {
-        requestedFaculty.add(facultyUid);
-      }
-    });
-
-    callback(requestedFaculty);
-  }, () => {
-    callback(new Set());
-  });
-
-  return () => {
-    if (typeof unsub === 'function') unsub();
-    else off(notifyRootRef);
-  };
+  const emit = (requests) => callback(new Set(Object.keys(requests || {})));
+  if (DEMO_MODE) return subscribeDemo((demo) => demo.notify[studentUid], emit);
+  return onValue(ref(db, `notifyRequests/${studentUid}`), (s) => emit(s.val()), () => emit(null));
 }
 
-/**
- * Toggles a Notify When Free request for a student on a faculty member.
- */
-export async function toggleNotifyWhenFree(facultyUid, studentUid, pushToken = 'expo-demo-token') {
+/** Returns true if a request now exists. */
+export async function toggleNotifyWhenFree(facultyUid, studentUid) {
   if (!facultyUid || !studentUid) return false;
-
-  const targetRef = ref(db, `notifyRequests/${facultyUid}/${studentUid}`);
-  try {
-    const isCurrentlySet = await checkIsRequested(facultyUid, studentUid);
-    if (isCurrentlySet) {
-      await remove(targetRef);
-      return false; // Cancelled
-    } else {
-      await set(targetRef, {
-        studentUid,
-        facultyUid,
-        pushToken,
-        createdAt: Date.now(),
-      });
-      return true; // Created
-    }
-  } catch (err) {
-    console.warn('Toggle notify request note:', err.message);
-    return false;
+  if (DEMO_MODE) {
+    const isSet = !readDemo().notify[studentUid]?.[facultyUid];
+    mutateDemo((demo) => {
+      const mine = { ...demo.notify[studentUid] };
+      if (isSet) mine[facultyUid] = true;
+      else delete mine[facultyUid];
+      demo.notify[studentUid] = mine;
+    });
+    return isSet;
   }
-}
-
-async function checkIsRequested(facultyUid, studentUid) {
   try {
-    const { get } = await import('firebase/database');
-    const snap = await get(ref(db, `notifyRequests/${facultyUid}/${studentUid}`));
-    return snap.exists();
-  } catch {
+    const target = ref(db, `notifyRequests/${studentUid}/${facultyUid}`);
+    if ((await get(target)).exists()) {
+      await remove(target);
+      return false;
+    }
+    await set(target, true);
+    return true;
+  } catch (err) {
+    console.warn('Notify request:', err.message);
     return false;
   }
 }

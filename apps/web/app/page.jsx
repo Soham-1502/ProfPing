@@ -70,12 +70,12 @@ const MOBILE_SLIDES = [
     id: 'slide-4',
     badge: 'PROACTIVE PING NOTIFICATIONS',
     headline: 'Never Wait Outside Again',
-    body: 'Skip the endless waiting game outside closed faculty cabins. Star your professors and receive instant push notifications the second they switch to "Available".',
+    body: 'Skip the endless waiting game outside closed faculty cabins. Star your professors and ask to be notified when they switch to "Available" (push delivery is on the roadmap).',
     image: '/onboarding-slide4.jpg',
     tag: 'Automated Availability Pings',
     accentColor: '#D97706',
     accentBg: '#FEF3C7',
-    keyFeatures: ['Instant Push Alerts', 'Priority Faculty Watchlist', 'Zero Disruption for Professors'],
+    keyFeatures: ['Notify-When-Free Requests', 'Priority Faculty Watchlist', 'Zero Disruption for Professors'],
   },
 ];
 
@@ -1253,7 +1253,7 @@ export default function LandingPage() {
             {/* Instant Push Notification Simulation */}
             <div>
               <div style={{ fontSize: '12px', fontWeight: 800, color: '#492FB1', letterSpacing: '0.5px', marginBottom: '8px' }}>
-                STUDENT WATCHLIST PUSH NOTIFICATION
+                NOTIFICATION PREVIEW (PLANNED)
               </div>
               <div style={{
                 backgroundColor: '#190D4A',

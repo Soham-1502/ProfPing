@@ -27,126 +27,77 @@ ProfPing is an institutional availability and telemetry platform. Faculty broadc
 
 ### Key Architectural Tenets:
 - **Zero-Poll Real-Time Sync:** Real-time state synchronization over WebSockets via Firebase Realtime Database.
-- **Atomic Multi-Path Writes:** Status broadcast updates `/status/{uid}` and pushes an immutable `/logs/{uid}/{pushId}` record in a single atomic transaction.
-- **Strict RBAC Security Rules:** All access controls (department scoping, self-only writes, append-only logs) are enforced directly in database security rules.
+- **Atomic Multi-Path Writes:** A status broadcast updates `/status/{uid}` and appends an immutable `/logs/{uid}/{pushId}` record in a single atomic transaction.
+- **Strict RBAC Security Rules:** Department scoping, self-only writes, append-only logs and student revocation are enforced in database rules and tested against the Firebase emulator. Admin APIs verify the caller's Firebase ID token.
 - **Privacy by Design:** No biometrics, camera feeds, or GPS location tracking. Only faculty-initiated state reports and server timestamps are stored.
 
 ---
 
-## 2. Monorepo Structure
+## 2. Try it in two minutes (demo mode)
 
-```
-profping/
-├── apps/
-│   ├── mobile/                      # React Native + Expo app (Faculty & Student)
-│   │   ├── app/
-│   │   │   ├── (auth)/login.jsx     # Institutional login screen with domain check
-│   │   │   ├── (faculty)/index.jsx  # 1-tap broadcast screen + smart notes
-│   │   │   └── (student)/index.jsx  # Live search, department filters & cards
-│   │   └── src/
-│   │       ├── context/             # AuthContext.jsx
-│   │       └── services/            # firebase.js, statusService.js, directoryService.js
-│   └── web/                         # Next.js 16 Web Portal (HOD & Principal)
-│       ├── app/
-│       │   ├── login/page.jsx       # Admin portal login with domain validation
-│       │   ├── hod/page.jsx         # Department-scoped dashboard & compliance
-│       │   └── principal/page.jsx   # Campus-wide dashboard & analytics
-│       └── src/
-│           ├── components/          # RoleGuard, LiveStatusTable, DeskHourChart
-│           └── lib/                 # firebase.js, dashboardService.js
-├── packages/
-│   └── shared/                      # Shared npm workspace module (@profping/shared)
-│       ├── src/constants.js         # Roles, status keys, colors, departments
-│       └── src/deskHours.js         # Section 9 Δt duration computation engine
-├── firebase/
-│   ├── database.rules.json          # RBAC security rules
-│   ├── firebase.json                # Emulator configuration
-│   ├── scripts/                     # setRole.js, seedData.js
-│   └── tests/rules.test.js          # Security rules unit test suite
-├── .env.example                     # Environment variables template
-├── package.json                     # Root Turborepo workspaces
-└── README.md
-```
+No Firebase project or college account needed. With no environment variables set, both apps run on fictional in-memory data.
 
----
-
-## 3. Demo Accounts & RBAC Matrix
-
-All test accounts use the password: `Password@123`
-
-| Role | Account Email | Scope & Permissions | Portal Route |
-|:---|:---|:---|:---|
-| **Principal** | `principal@sfit.ac.in` | Campus-wide read for all faculty, audit logs, and compliance analytics. | `/principal` (Web) |
-| **HOD (CMPN)** | `hod.cmpn@sfit.ac.in` | Scoped strictly to Computer Engineering faculty and logs. | `/hod` (Web) |
-| **HOD (INFT)** | `hod.inft@sfit.ac.in` | Scoped strictly to Information Technology faculty and logs. | `/hod` (Web) |
-| **Faculty** | `faculty.snehal@sfit.ac.in` | 1-tap status broadcast (`Available`, `Busy`, `In Lecture`, `Off Campus`). | `/(faculty)` (Mobile) |
-| **Faculty** | `faculty.rahul@sfit.ac.in` | 1-tap status broadcast (`Available`, `Busy`, `In Lecture`, `Off Campus`). | `/(faculty)` (Mobile) |
-| **Student** | `student@sfit.ac.in` | Real-time directory, search by cabin/name, department filter chips. | `/(student)` (Mobile) |
-
----
-
-## 4. Getting Started
-
-### Prerequisites:
-- **Node.js**: v20+ (Tested on LTS v24)
-- **npm**: v10+
-
-### Installation:
 ```bash
 git clone https://github.com/Soham-1502/ProfPing.git
 cd ProfPing
 npm install
 ```
 
-### Running the Web Admin Portal (Next.js):
 ```bash
-npm run dev --workspace=web
+npm run dev:web
 ```
-Open **[http://localhost:3000](http://localhost:3000)** in your browser.
-- Navigate to `/login` to use the 1-tap quick presets for Principal or HOD.
 
-### Running the Mobile App (Expo):
 ```bash
-npm run dev --workspace=@profping/mobile
-# Or navigate to mobile directory:
-cd apps/mobile && npx expo start
+npm run dev:mobile
 ```
-- **To view in web browser:** Press `w` in the terminal to launch at `http://localhost:8081`.
-- **To view on physical phone:** Scan the terminal QR code using the **Expo Go** app (iOS / Android).
 
----
+Web: open http://localhost:3000/login and enter as Principal or HOD. Mobile: press `w`, then explore as Student, Faculty or HOD.
 
-## 5. Automated Test Suites
+Prerequisites: Node.js 24 and npm 11.
 
-ProfPing includes native unit and security rule verification test suites:
+## 3. Repository layout
 
-### Run All Tests (Root):
+| Path | Contents |
+|:---|:---|
+| `apps/web` | Next.js admin portal and server API routes |
+| `apps/mobile` | Expo app for students, faculty and HODs |
+| `packages/shared` | Roles, status constants, desk-hour engine, demo data |
+| `firebase` | Database rules, emulator tests, provisioning scripts |
+
+## 4. Tests
+
 ```bash
 npm test
 ```
-Runs both the telemetry math engine tests and database security rule tests with 100% pass rate.
-Validates zero-log edge cases, working-hours clipping (8:30 AM – 5:30 PM), consecutive state deduplication, and out-of-order timestamp sorting.
 
-### Run Security Rule Verification Tests:
 ```bash
-cd firebase
-npm test
+npm run test:rules
 ```
-Validates RBAC isolation: student read-only, faculty self-write only, append-only logs (`!data.exists()`), and HOD department-level scoping.
 
----
+The first runs the desk-hour and role-resolution unit tests. The second runs the security rules against the Firebase emulator (needs Java 21; run `npm ci` inside `firebase/` first). CI runs both, plus lint and builds.
 
-## 6. Production Deployment
+## 5. Deploying
 
-### Web Portal (Vercel):
-1. Connect your GitHub repository to Vercel.
-2. Set Root Directory to `apps/web`.
-3. Add environment variables from `.env.example` (`NEXT_PUBLIC_FIREBASE_*`).
-4. Deploy!
+### Public demo (for a portfolio)
 
-### Mobile Distribution (Expo EAS):
-```bash
-cd apps/mobile
-npx eas-cli build -p android --profile preview
-```
-Generates an installable APK or distributes instantly via Expo Go QR code.
+1. **Web:** import the repository in Vercel, set Root Directory to `apps/web`, set `NEXT_PUBLIC_DEMO_MODE=true`, deploy.
+2. **Mobile in the browser:** import it a second time with Root Directory `apps/mobile`, set `EXPO_PUBLIC_DEMO_MODE=true`, deploy.
+
+The demo contains no secrets and writes to no database.
+
+### Live deployment
+
+1. Create a Firebase project with Realtime Database, and enable Google and Email/Password sign-in.
+2. Deploy the rules: `cd firebase` then `npx firebase deploy --only database --project <project-id>`.
+3. Set the web variables from `.env.example` in Vercel, including `FIREBASE_SERVICE_ACCOUNT`, `PRINCIPAL_EMAILS` and `CRON_SECRET`.
+4. Add your web domain to Firebase Authentication's authorised domains.
+5. Build the Android app with `npx eas-cli build -p android --profile preview` from `apps/mobile`, with the `EXPO_PUBLIC_*` variables set.
+
+The Principal signs in first, then adds HODs; HODs add faculty; students register by signing in.
+
+## 6. Known limitations
+
+- "Notify when free" stores the request but does not yet send a push notification.
+- The evening reset runs at 17:01 IST (set in `apps/web/vercel.json`); the reset time in Settings does not reschedule it.
+- HODs and the Principal can read all user profiles; per-department filtering of that list happens in the app.
+- Desk hours are calculated in the viewer's local time zone.
