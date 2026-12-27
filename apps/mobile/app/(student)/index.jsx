@@ -154,11 +154,11 @@ export default function StudentHomeScreen() {
 
   // Load persistent student starred faculty
   useEffect(() => {
-    getStarredFacultyUids().then((set) => setStarredUids(set));
-  }, []);
+    getStarredFacultyUids(user?.uid).then((set) => setStarredUids(set));
+  }, [user?.uid]);
 
   const handleToggleStar = async (facUid) => {
-    const updated = await toggleStarredFacultyUid(facUid);
+    const updated = await toggleStarredFacultyUid(user?.uid, facUid);
     setStarredUids(new Set(updated));
   };
 
