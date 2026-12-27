@@ -6,20 +6,22 @@ import { useAuth } from '../../src/hooks/useAuth';
 import { INSTITUTION } from '@profping/shared';
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 
-const DEMO_PRESETS = [
-  { label: 'Principal Portal', email: 'principal@sfit.ac.in', role: 'principal' },
-  { label: 'HOD ECS (Dr. Nitika Rai)', email: 'nitika.rai@sfit.ac.in', role: 'hod' },
+const DEMO_PORTALS = [
+  { label: 'Enter as Principal', kind: 'principal' },
+  { label: 'Enter as HOD (CMPN)', kind: 'hod' },
 ];
+
+const portalFor = (role) => (role === 'principal' || role === 'hod' ? `/${role}` : '/');
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('Password@123');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const { user, role, loading, login, loginWithGoogleWeb } = useAuth();
+  const { user, role, loading, error: authError, isDemo, login, loginDemo, loginWithGoogleWeb } = useAuth();
   const router = useRouter();
 
   // If already logged in, redirect directly to portal without waiting
@@ -37,12 +39,9 @@ export default function LoginPage() {
     setError('');
     setGoogleLoading(true);
     try {
-      const profile = await loginWithGoogleWeb('hod');
-      if (profile) {
-        router.replace('/hod');
-      }
+      const session = await loginWithGoogleWeb();
+      if (session) router.replace(portalFor(session.role));
     } catch (err) {
-      console.error('Google HOD login error:', err);
       setError(err.message || 'Google sign-in failed');
     } finally {
       setGoogleLoading(false);
@@ -66,19 +65,12 @@ export default function LoginPage() {
 
     setSubmitting(true);
     try {
-      const result = await login(trimmedEmail, password);
-      const targetRole = result?.role || role;
-      if (targetRole === 'principal') {
-        router.replace('/principal');
-      } else if (targetRole === 'hod') {
-        router.replace('/hod');
-      } else {
-        router.replace('/');
-      }
+      const session = await login(trimmedEmail, password);
+      router.replace(portalFor(session.role));
     } catch (err) {
       console.error('Login error:', err);
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
-        setError('Invalid credentials. Check your email or use a preset account below.');
+        setError('Invalid credentials. Check your email and password.');
       } else {
         setError(err.message || 'Authentication failed. Please verify credentials.');
       }
@@ -87,11 +79,7 @@ export default function LoginPage() {
     }
   };
 
-  const applyPreset = (preset) => {
-    setEmail(preset.email);
-    setPassword('Password@123');
-    setError('');
-  };
+  const enterDemo = (kind) => router.replace(portalFor(loginDemo(kind).role));
 
   return (
     <div style={{
@@ -187,7 +175,7 @@ export default function LoginPage() {
         </div>
 
         {/* Error Alert */}
-        {error && (
+        {(error || authError) && (
           <div style={{
             backgroundColor: '#FFDAD6',
             border: '1px solid #BA1A1A',
@@ -202,10 +190,12 @@ export default function LoginPage() {
             gap: '8px',
           }}>
             <AlertCircle size={16} style={{ marginTop: '2px', flexShrink: 0 }} />
-            <span>{error}</span>
+            <span>{error || authError}</span>
           </div>
         )}
 
+        {!isDemo && (
+          <>
         {/* Google Sign-In Button */}
         <button
           type="button"
@@ -249,7 +239,7 @@ export default function LoginPage() {
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
             />
           </svg>
-          {googleLoading ? 'Verifying HOD Authorization...' : 'Sign in with Google'}
+          {googleLoading ? 'Signing in...' : 'Sign in with Google'}
         </button>
 
         {/* Divider */}
@@ -356,47 +346,28 @@ export default function LoginPage() {
             {submitting ? 'Verifying Credentials...' : 'Sign In to Dashboard'}
           </button>
         </form>
+          </>
+        )}
 
-        {/* Quick Demo Presets */}
-        <div style={{ marginTop: '28px', paddingTop: '20px', borderTop: '1px solid #EFECF6' }}>
-          <p style={{
-            fontSize: '11px',
-            color: '#746F80',
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
-            marginBottom: '10px',
-            textAlign: 'center',
-          }}>
-            One-Click Demo Profiles (Testing)
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-            {DEMO_PRESETS.map((preset) => (
-              <button
-                key={preset.email}
-                type="button"
-                onClick={() => applyPreset(preset)}
-                style={{
-                  backgroundColor: '#E0D8FD',
-                  border: '1px solid #C8C5D3',
-                  borderRadius: '9999px',
-                  padding: '7px 10px',
-                  color: '#190D4A',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  textAlign: 'center',
-                  transition: 'all 0.15s ease',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {preset.label}
-              </button>
-            ))}
+        {isDemo && (
+          <div>
+            <p style={{ fontSize: '13px', color: '#4B4757', textAlign: 'center', marginBottom: '14px' }}>
+              Demo mode: fictional data, no account needed. Changes reset when you reload.
+            </p>
+            <div style={{ display: 'grid', gap: '10px' }}>
+              {DEMO_PORTALS.map((portal) => (
+                <button
+                  key={portal.kind}
+                  type="button"
+                  onClick={() => enterDemo(portal.kind)}
+                  style={{ backgroundColor: '#492FB1', border: 'none', borderRadius: '9999px', padding: '13px 20px', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {portal.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -10,12 +10,10 @@ import {
   Platform,
   ScrollView,
   StatusBar,
-  Modal,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FontAwesome5, AntDesign } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
-import * as Linking from 'expo-linking';
 import * as Google from 'expo-auth-session/providers/google';
 import { makeRedirectUri } from 'expo-auth-session';
 import {
@@ -26,27 +24,16 @@ import {
   Inter_700Bold,
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
+import { DEMO_MODE } from '../../src/services/config';
 import { useAuth } from '../../src/context/AuthContext';
 import { INSTITUTION } from '@profping/shared';
 
 WebBrowser.maybeCompleteAuthSession();
 
-// Institutional accounts available for one-tap sign-in
-const GOOGLE_CAMPUS_ACCOUNTS = [
-  {
-    displayName: 'Dr. Nitika Rai',
-    email: 'nitika.rai@sfit.ac.in',
-    roleTag: 'HOD • ECS Dept',
-    avatarBg: '#341C94',
-    avatarText: 'NR',
-  },
-  {
-    displayName: 'Soham Tamhankar',
-    email: 'student@sfit.ac.in',
-    roleTag: 'Student • CMPN Dept',
-    avatarBg: '#0A687B',
-    avatarText: 'ST',
-  },
+const DEMO_BUTTONS = [
+  { kind: 'student', label: 'Explore as Student', color: '#2563EB' },
+  { kind: 'faculty', label: 'Explore as Faculty', color: '#15803D' },
+  { kind: 'hod', label: 'Explore as HOD', color: '#341C94' },
 ];
 
 export default function MobileLoginScreen() {
@@ -64,20 +51,16 @@ export default function MobileLoginScreen() {
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [googleModalVisible, setGoogleModalVisible] = useState(false);
-  const [customGoogleEmail, setCustomGoogleEmail] = useState('');
 
   // Active focus indicators for input fields
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
 
-  const { login, loginWithGoogle } = useAuth();
+  const { login, loginDemo, loginWithGoogle } = useAuth();
   const router = useRouter();
 
-  // Real Google AuthSession Request
-  const googleClientId =
-    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
-    '475299222486-5b0r6tntanjfg0h9621lllruinab03i7.apps.googleusercontent.com';
+  // OAuth client IDs come from the environment. The placeholder keeps the hook usable in demo mode.
+  const googleClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || 'unconfigured.apps.googleusercontent.com';
 
   const redirectUri = makeRedirectUri({
     scheme: 'profping',
@@ -94,38 +77,24 @@ export default function MobileLoginScreen() {
     redirectUri,
   });
 
-  // Display exact redirect URI in Metro bundler logs for easy Google Cloud Console configuration
-  useEffect(() => {
-    if (request?.redirectUri) {
-      console.log('👉 [Google OAuth] Configured Redirect URI:', request.redirectUri);
+  const signInWithGoogleResult = async (result) => {
+    setSubmitting(true);
+    try {
+      const res = await loginWithGoogle({
+        idToken: result.authentication?.idToken || result.params?.id_token,
+        accessToken: result.authentication?.accessToken || result.params?.access_token,
+      });
+      routeUserByRole(res.role);
+    } catch (err) {
+      setError(err.message || 'Google sign-in failed');
+    } finally {
+      setSubmitting(false);
     }
-  }, [request?.redirectUri]);
+  };
 
   useEffect(() => {
-    async function handleAuthResponse() {
-      if (response?.type === 'success') {
-        const accessToken = response.authentication?.accessToken || response.params?.access_token;
-        if (accessToken) {
-          setSubmitting(true);
-          try {
-            const userInfoRes = await fetch('https://www.googleapis.com/userinfo/v2/me', {
-              headers: { Authorization: `Bearer ${accessToken}` },
-            });
-            const googleUser = await userInfoRes.json();
-            const res = await loginWithGoogle(googleUser);
-            routeUserByRole(res.role);
-          } catch (err) {
-            setError(err.message || 'Google sign-in failed');
-          } finally {
-            setSubmitting(false);
-          }
-        }
-      } else if (response?.type === 'error') {
-        console.warn('Google auth response error:', response.error);
-        setGoogleModalVisible(true);
-      }
-    }
-    handleAuthResponse();
+    if (response?.type === 'success') signInWithGoogleResult(response);
+    else if (response?.type === 'error') setError('Google sign-in failed. Please try again.');
   }, [response]);
 
   // Navigate according to resolved role
@@ -161,7 +130,7 @@ export default function MobileLoginScreen() {
       routeUserByRole(res.role);
     } catch (err) {
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found') {
-        setError('Invalid credentials. Check your email or use a demo account.');
+        setError('Invalid credentials. Check your email and password.');
       } else {
         setError(err.message || 'Authentication failed');
       }
@@ -170,70 +139,14 @@ export default function MobileLoginScreen() {
     }
   };
 
-  // Handle Continue with Google press: triggers real device Google OAuth session
+  // The result is handled by the response effect above.
   const handleGooglePress = async () => {
     setError('');
-    setSubmitting(true);
-
     try {
-      if (request) {
-        const result = await promptAsync();
-        if (result?.type === 'success') {
-          const accessToken = result.authentication?.accessToken || result.params?.access_token;
-          if (accessToken) {
-            const userInfoRes = await fetch('https://www.googleapis.com/userinfo/v2/me', {
-              headers: { Authorization: `Bearer ${accessToken}` },
-            });
-            const googleUser = await userInfoRes.json();
-            const res = await loginWithGoogle(googleUser);
-            routeUserByRole(res.role);
-            return;
-          }
-        }
-        if (result?.type === 'cancel' || result?.type === 'dismiss') {
-          return;
-        }
-      }
-      // If promptAsync is not available or encounters issues in local dev,
-      // fallback to the Institutional Google Account Picker modal so user is never blocked
-      setGoogleModalVisible(true);
-    } catch (err) {
-      console.warn('Google sign-in attempt note:', err);
-      setGoogleModalVisible(true);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Handle Google Login from picker
-  const handleGoogleSelect = async (account) => {
-    setGoogleModalVisible(false);
-    setError('');
-    setSubmitting(true);
-
-    try {
-      const res = await loginWithGoogle(account);
-      routeUserByRole(res.role);
+      await promptAsync();
     } catch (err) {
       setError(err.message || 'Google sign-in failed');
-    } finally {
-      setSubmitting(false);
     }
-  };
-
-  const handleCustomGoogleSubmit = async () => {
-    const trimmed = customGoogleEmail.trim().toLowerCase();
-    if (!trimmed) return;
-    const isStudentDomain = trimmed.endsWith('@student.sfit.ac.in');
-    const isStaffDomain = trimmed.endsWith('@sfit.ac.in');
-    if (!isStudentDomain && !isStaffDomain) {
-      setError('Access Denied: Only @student.sfit.ac.in or @sfit.ac.in accounts are permitted.');
-      return;
-    }
-    await handleGoogleSelect({
-      email: trimmed,
-      displayName: trimmed.split('@')[0].replace('.', ' '),
-    });
   };
 
   if (!fontsLoaded) {
@@ -296,7 +209,7 @@ export default function MobileLoginScreen() {
 
           {/* Subtitle: Soft Lavender Inter */}
           <Text style={styles.headerSubtitle}>
-            Enter your email and password to log in
+            {DEMO_MODE ? 'Pick a role to explore the app' : 'Enter your email and password to log in'}
           </Text>
         </View>
 
@@ -315,6 +228,8 @@ export default function MobileLoginScreen() {
             </View>
           ) : null}
 
+          {!DEMO_MODE && (
+            <>
           {/* ── Continue with Google Pill Button ──────────────────────── */}
           <TouchableOpacity
             style={styles.googlePillButton}
@@ -464,116 +379,26 @@ export default function MobileLoginScreen() {
               <Text style={styles.signupLink}>Sign Up</Text>
             </TouchableOpacity>
           </View>
+            </>
+          )}
 
-          {/* ── Quick Demo Test Accounts (One-Tap Access) ─────────────── */}
-          <View style={styles.quickTestSection}>
-            <Text style={styles.quickTestHeader}>AUTHORIZED CAMPUS ACCOUNTS</Text>
-            <View style={styles.quickTestRow}>
-              <TouchableOpacity
-                style={styles.quickTestChip}
-                onPress={() => {
-                  setEmail('nitika.rai@sfit.ac.in');
-                  setPassword('Password@123');
-                  setError('');
-                }}
-                activeOpacity={0.8}
-              >
-                <View style={[styles.testDot, { backgroundColor: '#341C94' }]} />
-                <Text style={styles.testChipText}>Dr. Nitika Rai (HOD ECS)</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.quickTestChip}
-                onPress={() => {
-                  setEmail('student@sfit.ac.in');
-                  setPassword('Password@123');
-                  setError('');
-                }}
-                activeOpacity={0.8}
-              >
-                <View style={[styles.testDot, { backgroundColor: '#2563EB' }]} />
-                <Text style={styles.testChipText}>Student (Soham Tamhankar)</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </ScrollView>
-
-      {/* ── Google Institutional Account Picker Modal ────────────────── */}
-      <Modal
-        visible={googleModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setGoogleModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheetCard}>
-            <View style={styles.modalHeader}>
-              <View style={styles.modalBrandRow}>
-                <AntDesign name="google" size={18} color="#EA4335" style={{ marginRight: 8 }} />
-                <Text style={styles.modalBrandText}>Google</Text>
-              </View>
-              <Text style={styles.modalTitle}>Sign in with Google</Text>
-              <Text style={styles.modalSubtitle}>
-                Choose an account to continue to <Text style={{ color: '#492FB1', fontWeight: '700' }}>ProfPing</Text>
-              </Text>
-            </View>
-
-            <View style={styles.accountList}>
-              {GOOGLE_CAMPUS_ACCOUNTS.map((acc, index) => (
+          {DEMO_MODE && (
+            <View style={styles.quickTestSection}>
+              <Text style={styles.quickTestHeader}>DEMO MODE • FICTIONAL DATA</Text>
+              {DEMO_BUTTONS.map((demo) => (
                 <TouchableOpacity
-                  key={acc.email}
-                  style={[
-                    styles.accountItem,
-                    index < GOOGLE_CAMPUS_ACCOUNTS.length - 1 && styles.accountItemBorder,
-                  ]}
-                  onPress={() => handleGoogleSelect(acc)}
-                  activeOpacity={0.75}
+                  key={demo.kind}
+                  style={[styles.loginButton, { backgroundColor: demo.color, marginBottom: 12 }]}
+                  onPress={() => routeUserByRole(loginDemo(demo.kind).role)}
+                  activeOpacity={0.9}
                 >
-                  <View style={[styles.accountAvatar, { backgroundColor: acc.avatarBg }]}>
-                    <Text style={styles.accountAvatarText}>{acc.avatarText}</Text>
-                  </View>
-                  <View style={styles.accountInfo}>
-                    <Text style={styles.accountName}>{acc.displayName}</Text>
-                    <Text style={styles.accountEmail}>{acc.email}</Text>
-                    <Text style={styles.accountRoleTag}>{acc.roleTag}</Text>
-                  </View>
-                  <FontAwesome5 name="chevron-right" size={11} color="#C8C5D3" />
+                  <Text style={styles.loginButtonText}>{demo.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
-
-            <View style={styles.customEmailBox}>
-              <Text style={styles.customEmailLabel}>Or enter another @sfit.ac.in account:</Text>
-              <View style={styles.customEmailRow}>
-                <TextInput
-                  style={styles.customEmailInput}
-                  placeholder={`name${INSTITUTION.EMAIL_DOMAIN}`}
-                  placeholderTextColor="#746F80"
-                  value={customGoogleEmail}
-                  onChangeText={setCustomGoogleEmail}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                />
-                <TouchableOpacity
-                  style={styles.customEmailButton}
-                  onPress={handleCustomGoogleSubmit}
-                >
-                  <Text style={styles.customEmailButtonText}>Proceed</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <TouchableOpacity
-              style={styles.modalCancelPill}
-              onPress={() => setGoogleModalVisible(false)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.modalCancelText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
+          )}
         </View>
-      </Modal>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }

@@ -5,7 +5,7 @@ import RoleGuard from '../../src/components/RoleGuard';
 import SignOutModal from '../../src/components/SignOutModal';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useRouter } from 'next/navigation';
-import { getScopedFaculty, enrichWithDeskHours } from '../../src/lib/dashboardService';
+import { enrichWithDeskHours } from '../../src/lib/dashboardService';
 import { subscribeToDepartmentFaculty } from '../../src/lib/hodService';
 import LiveStatusTable from '../../src/components/LiveStatusTable';
 import DeskHourChart from '../../src/components/DeskHourChart';
@@ -34,12 +34,7 @@ export default function PrincipalDashboardPage() {
   }, []);
 
   // Campus-wide faculty list with live desk hours enrichment
-  const allFaculty = useMemo(() => {
-    if (rawFaculty && rawFaculty.length > 0) {
-      return enrichWithDeskHours(rawFaculty);
-    }
-    return enrichWithDeskHours(getScopedFaculty(null));
-  }, [rawFaculty]);
+  const allFaculty = useMemo(() => enrichWithDeskHours(rawFaculty), [rawFaculty]);
 
   // Filtered by department if selected
   const displayFaculty = useMemo(() => {

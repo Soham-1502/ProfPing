@@ -13,6 +13,7 @@
  */
 
 import admin from 'firebase-admin';
+import { randomBytes } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -70,11 +71,12 @@ async function assignRole() {
       console.log(`\nFound existing user: ${user.uid} (${email})`);
     } catch (err) {
       if (err.code === 'auth/user-not-found') {
-        const defaultPassword = 'Password@123';
-        console.log(`\nUser not found. Creating new user: ${email} with default password: ${defaultPassword}`);
+        const password = randomBytes(18).toString('base64url');
+        console.log(`\nUser not found. Creating ${email}. One-time password: ${password}`);
         user = await auth.createUser({
           email,
-          password: defaultPassword,
+          password,
+          emailVerified: true,
           displayName: name || email.split('@')[0],
         });
       } else {
@@ -119,8 +121,8 @@ async function assignRole() {
       const existingStatus = await statusRef.once('value');
       if (!existingStatus.exists()) {
         await statusRef.set({
-          state: 'available',
-          message: 'Available in cabin',
+          state: 'off_campus',
+          message: '',
           updatedAt: admin.database.ServerValue.TIMESTAMP,
         });
         console.log(`✅ Initialized default status for /status/${user.uid}`);

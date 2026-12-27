@@ -33,33 +33,38 @@ if (fs.existsSync(serviceAccountPath)) {
 const auth = admin.auth();
 const db = admin.database();
 
-const DEFAULT_PASSWORD = 'Password@123';
+// Seeded accounts get a password you choose; none is hard-coded in this public repository.
+const DEFAULT_PASSWORD = process.env.SEED_PASSWORD;
+if (!DEFAULT_PASSWORD || DEFAULT_PASSWORD.length < 12) {
+  console.error('Set SEED_PASSWORD (at least 12 characters) before seeding.');
+  process.exit(1);
+}
 
 const DEMO_USERS = [
   {
     email: 'principal@sfit.ac.in',
-    name: 'Dr. S. S. Rathod',
+    name: 'Demo Principal',
     role: 'principal',
     department: null,
     designation: 'Principal',
   },
   {
     email: 'hod.cmpn@sfit.ac.in',
-    name: 'Dr. Kavita Sonawane',
+    name: 'Demo HOD CMPN',
     role: 'hod',
     department: 'CMPN',
     designation: 'HOD Computer Engineering',
   },
   {
     email: 'hod.inft@sfit.ac.in',
-    name: 'Dr. Joanne Gomes',
+    name: 'Demo HOD INFT',
     role: 'hod',
     department: 'INFT',
     designation: 'HOD Information Technology',
   },
   {
     email: 'faculty.snehal@sfit.ac.in',
-    name: 'Prof. Snehal Kulkarni',
+    name: 'Demo Faculty One',
     role: 'faculty',
     department: 'CMPN',
     designation: 'Assistant Professor',
@@ -67,7 +72,7 @@ const DEMO_USERS = [
   },
   {
     email: 'faculty.rahul@sfit.ac.in',
-    name: 'Dr. Rahul Joshi',
+    name: 'Demo Faculty Two',
     role: 'faculty',
     department: 'CMPN',
     designation: 'Associate Professor',
@@ -75,7 +80,7 @@ const DEMO_USERS = [
   },
   {
     email: 'faculty.priya@sfit.ac.in',
-    name: 'Prof. Priya Shah',
+    name: 'Demo Faculty Three',
     role: 'faculty',
     department: 'INFT',
     designation: 'Assistant Professor',
@@ -83,15 +88,15 @@ const DEMO_USERS = [
   },
   {
     email: 'faculty.amit@sfit.ac.in',
-    name: 'Dr. Amit Patel',
+    name: 'Demo Faculty Four',
     role: 'faculty',
     department: 'EXTC',
     designation: 'Professor',
     initialStatus: { state: 'off_campus', message: 'Attending University Syndicate meeting' },
   },
   {
-    email: 'student@sfit.ac.in',
-    name: 'Soham Tamhankar',
+    email: 'demo@student.sfit.ac.in',
+    name: 'Demo Student',
     role: 'student',
     department: 'CMPN',
     designation: 'Student (TE CMPN)',
@@ -113,6 +118,7 @@ async function seed() {
             email: u.email,
             password: DEFAULT_PASSWORD,
             displayName: u.name,
+            emailVerified: true,
           });
           console.log(`- Created new user ${u.email} (${userRecord.uid})`);
         } else {
@@ -167,7 +173,7 @@ async function seed() {
     }
   }
 
-  console.log('\n✅ Seeding complete! All accounts password: Password@123\n');
+  console.log('\n✅ Seeding complete! Sign in with your SEED_PASSWORD\n');
   process.exit(0);
 }
 
