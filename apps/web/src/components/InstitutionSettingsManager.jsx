@@ -1,12 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../hooks/useAuth';
+import { adminFetch } from '../lib/adminApi';
 import { Clock, Shield, CheckCircle2, AlertCircle, Save, RotateCcw } from 'lucide-react';
 import { DEFAULT_INSTITUTION_SETTINGS } from '@profping/shared';
 
 export default function InstitutionSettingsManager() {
-  const { role } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -26,7 +25,7 @@ export default function InstitutionSettingsManager() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/settings');
+      const res = await adminFetch('/api/admin/settings');
       const data = await res.json();
       if (data.success && data.settings) {
         setWorkStart(data.settings.workStart || '08:30');
@@ -79,7 +78,7 @@ export default function InstitutionSettingsManager() {
     setSuccessMsg(null);
 
     try {
-      const res = await fetch('/api/admin/settings', {
+      const res = await adminFetch('/api/admin/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -88,7 +87,6 @@ export default function InstitutionSettingsManager() {
           deskTargetHours: parseFloat(deskTargetHours),
           resetTime,
           resetEnabled,
-          callerRole: role,
         }),
       });
 

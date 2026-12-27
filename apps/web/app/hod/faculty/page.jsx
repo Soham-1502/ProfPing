@@ -12,7 +12,7 @@ import { Plus, Edit2, Trash2, Lock, Search, CheckCircle2, X, AlertTriangle, Shie
 import { INSTITUTION } from '@profping/shared';
 
 export default function FacultyDirectoryPage() {
-  const { user, department } = useAuth();
+  const { department } = useAuth();
   const effectiveDept = (department || 'CMPN').toUpperCase();
 
   const [faculty, setFaculty] = useState([]);
@@ -108,17 +108,11 @@ export default function FacultyDirectoryPage() {
         department: effectiveDept,
       };
 
-      const callerMeta = {
-        email: user?.email,
-        role: 'hod',
-        department: effectiveDept,
-      };
-
       if (editingFaculty) {
-        await updateFacultyMember(editingFaculty.uid, payload, callerMeta);
+        await updateFacultyMember(editingFaculty.uid, payload);
         setActionSuccess(`Faculty member "${payload.name}" updated successfully.`);
       } else {
-        await addFacultyMember(payload, callerMeta);
+        await addFacultyMember(payload);
         setActionSuccess(`New faculty "${payload.name}" provisioned. Locked institutional data is active.`);
       }
 
@@ -136,13 +130,8 @@ export default function FacultyDirectoryPage() {
     if (!facultyToDelete) return;
     setDeleting(true);
     try {
-      const callerMeta = {
-        email: user?.email,
-        role: 'hod',
-        department: effectiveDept,
-      };
 
-      await deleteFacultyMember(facultyToDelete.uid, facultyToDelete.email, callerMeta);
+      await deleteFacultyMember(facultyToDelete.uid);
       setActionSuccess(`Faculty member "${facultyToDelete.name}" removed. Active sessions were revoked and logs preserved.`);
       setActionError('');
       setFacultyToDelete(null);

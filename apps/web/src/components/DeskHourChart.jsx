@@ -12,36 +12,33 @@ import {
   CartesianGrid,
   ReferenceLine,
 } from 'recharts';
+import { calculateDailyDeskHours } from '@profping/shared';
+
+/** Averages the days in the past week on which the person actually logged a status. */
+function averageOfLastWeek(logs = []) {
+  const days = [];
+  for (let back = 0; back < 7; back++) {
+    const date = new Date();
+    date.setDate(date.getDate() - back);
+    if (!logs.some((l) => new Date(l.timestamp).toDateString() === date.toDateString())) continue;
+    days.push(calculateDailyDeskHours(logs, date).stateDurationsHours);
+  }
+  const mean = (key) => (days.length ? Math.round((days.reduce((sum, d) => sum + d[key], 0) / days.length) * 10) / 10 : 0);
+  return { available: mean('available'), in_lecture: mean('in_lecture'), busy: mean('busy') };
+}
 
 export default function DeskHourChart({ facultyList = [], title = 'Faculty Desk-Hour Telemetry' }) {
   const [dateRange, setDateRange] = useState('today'); // 'today' | '7days'
 
-  // Map faculty array into chart data based on date range
-  const chartData = facultyList.map((f, idx) => {
-    const durations = f.stateDurations || {};
-    const baseAvail = durations.available || f.deskHours || 0;
-    const baseLecture = durations.in_lecture || 0;
-    const baseBusy = durations.busy || 0;
-
-    // Trend simulation for 7-day view with realistic variation around base values
-    const factor = dateRange === '7days' ? 1.0 : 1.0;
-    const availHours = dateRange === '7days'
-      ? Math.round((baseAvail * 0.95 + ((idx % 3) * 0.3)) * 10) / 10
-      : baseAvail;
-    const lectureHours = dateRange === '7days'
-      ? Math.round((baseLecture * 0.9 + ((idx % 2) * 0.4)) * 10) / 10
-      : baseLecture;
-    const busyHours = dateRange === '7days'
-      ? Math.round((baseBusy * 0.85 + 0.2) * 10) / 10
-      : baseBusy;
-
+  const chartData = facultyList.map((f) => {
+    const hours = dateRange === '7days' ? averageOfLastWeek(f.sampleLogs) : f.stateDurations || {};
     return {
       name: f.name.replace('Prof. ', '').replace('Dr. ', '').split(' ')[0],
       fullName: f.name,
       department: f.department,
-      available: availHours,
-      in_lecture: lectureHours,
-      busy: busyHours,
+      available: hours.available || 0,
+      in_lecture: hours.in_lecture || 0,
+      busy: hours.busy || 0,
     };
   });
 
