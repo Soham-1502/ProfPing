@@ -25,7 +25,7 @@ const DEPT_COLORS = {
   ASH: '#059669',
 };
 
-export default function DepartmentComparisonChart({ facultyList = [] }) {
+export default function DepartmentComparisonChart({ facultyList = [], targetHours = 3 }) {
   // Aggregate department averages
   const departmentData = DEPARTMENTS.map((dept) => {
     const deptFaculty = facultyList.filter((f) => f.department === dept.id);
@@ -78,7 +78,7 @@ export default function DepartmentComparisonChart({ facultyList = [] }) {
           color: '#190D4A',
           fontWeight: 700,
         }}>
-          Benchmark: 3.0 hrs / day
+          Benchmark: {targetHours} hrs / day
         </div>
       </div>
 
@@ -90,7 +90,7 @@ export default function DepartmentComparisonChart({ facultyList = [] }) {
               <CartesianGrid strokeDasharray="3 3" stroke="#E9E7F1" />
               <XAxis dataKey="department" stroke="#4B4757" fontSize={12} tickLine={false} />
               <YAxis stroke="#4B4757" fontSize={12} tickLine={false} unit="h" domain={[0, 5]} />
-              <ReferenceLine y={3.0} stroke="#15803D" strokeDasharray="4 4" label={{ value: 'Target (3.0h)', fill: '#15803D', fontSize: 11, position: 'insideTopRight' }} />
+              <ReferenceLine y={targetHours} ifOverflow="extendDomain" stroke="#15803D" strokeDasharray="4 4" label={{ value: `Target (${targetHours}h)`, fill: '#15803D', fontSize: 11, position: 'insideTopRight' }} />
               <Tooltip
                 contentStyle={{
                   backgroundColor: '#FFFFFF',
@@ -155,16 +155,16 @@ export default function DepartmentComparisonChart({ facultyList = [] }) {
                 alignItems: 'center',
                 gap: '6px',
                 fontSize: '11.5px',
-                color: dept.avgDeskHours >= 3.0 ? '#15803D' : '#B45309',
+                color: dept.avgDeskHours >= targetHours ? '#15803D' : '#B45309',
                 fontWeight: 600,
               }}>
                 <span style={{
                   width: '6px',
                   height: '6px',
                   borderRadius: '50%',
-                  backgroundColor: dept.avgDeskHours >= 3.0 ? '#15803D' : '#B45309',
+                  backgroundColor: dept.avgDeskHours >= targetHours ? '#15803D' : '#B45309',
                 }} />
-                {dept.avgDeskHours >= 3.0 ? 'Met Campus Target' : 'Below Target'}
+                {dept.avgDeskHours >= targetHours ? 'Met Campus Target' : 'Below Target'}
               </div>
             </div>
           ))}

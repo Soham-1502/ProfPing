@@ -6,6 +6,7 @@ import SignOutModal from '../../src/components/SignOutModal';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useRouter } from 'next/navigation';
 import { enrichWithDeskHours } from '../../src/lib/dashboardService';
+import { useInstitutionSettings, formatTime } from '../../src/lib/useInstitutionSettings';
 import { subscribeToDepartmentFaculty } from '../../src/lib/hodService';
 import LiveStatusTable from '../../src/components/LiveStatusTable';
 import DeskHourChart from '../../src/components/DeskHourChart';
@@ -24,6 +25,8 @@ export default function PrincipalDashboardPage() {
   const [activeTab, setActiveTab] = useState('overview');
   const [selectedDept, setSelectedDept] = useState('ALL');
   const [rawFaculty, setRawFaculty] = useState([]);
+  // Re-read on tab change, so a saved setting applies on returning to the overview.
+  const settings = useInstitutionSettings(activeTab);
 
   useEffect(() => {
     // Live Firebase snapshot listener across all academic departments
@@ -34,7 +37,7 @@ export default function PrincipalDashboardPage() {
   }, []);
 
   // Campus-wide faculty list with live desk hours enrichment
-  const allFaculty = useMemo(() => enrichWithDeskHours(rawFaculty), [rawFaculty]);
+  const allFaculty = useMemo(() => enrichWithDeskHours(rawFaculty, settings), [rawFaculty, settings]);
 
   // Filtered by department if selected
   const displayFaculty = useMemo(() => {
@@ -55,7 +58,7 @@ export default function PrincipalDashboardPage() {
     displayFaculty.forEach((f) => {
       if (f.status?.state === STATUS_KEYS.AVAILABLE) available++;
       if (f.status?.state === STATUS_KEYS.IN_LECTURE) inLecture++;
-      if (f.compliance === 'COMPLIANT' || (f.deskHours && f.deskHours >= 3.0)) targetMet++;
+      if (f.compliance === 'COMPLIANT') targetMet++;
 
       const updatedAt = f.status?.updatedAt;
       if (updatedAt && updatedAt >= todayStart.getTime()) {
@@ -391,7 +394,7 @@ export default function PrincipalDashboardPage() {
                     {campusStats.availabilityRate}%
                   </div>
                   <span style={{ fontSize: '12px', color: '#4B4757' }}>
-                    {campusStats.targetMet} of {campusStats.total} met target (≥3h)
+                    {campusStats.targetMet} of {campusStats.total} met target (≥{settings.deskTargetHours}h)
                   </span>
                 </div>
 
@@ -416,11 +419,12 @@ export default function PrincipalDashboardPage() {
               </div>
 
               {/* Department Comparison Chart (Section Requirement) */}
-              <DepartmentComparisonChart facultyList={allFaculty} />
+              <DepartmentComparisonChart facultyList={allFaculty} targetHours={settings.deskTargetHours} />
 
               {/* Individual Faculty DeskHourChart with Date Selector */}
               <DeskHourChart
                 facultyList={displayFaculty}
+                settings={settings}
                 title={selectedDept === 'ALL' ? 'Institutional Campus-Wide Desk-Hour Analytics' : `${selectedDept} Department Desk-Hour Analytics`}
               />
 
@@ -458,7 +462,7 @@ export default function PrincipalDashboardPage() {
               </span>
             </div>
             <div>
-              Working Window: <strong>8:30 AM – 5:30 PM</strong> | Target: <strong>3.0 hrs</strong>
+              Working Window: <strong>{formatTime(settings.workStart)} – {formatTime(settings.workEnd)}</strong> | Target: <strong>{settings.deskTargetHours} hrs</strong>
             </div>
           </footer>
         </main>
