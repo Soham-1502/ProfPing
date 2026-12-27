@@ -12,3 +12,9 @@ export function groupByFloor(faculty) {
     .sort(([a], [b]) => byText(a, b))
     .map(([floor, people]) => ({ floor, people: [...people].sort((a, b) => byText(a.cabin, b.cabin)) }));
 }
+
+/** A person's cabin as recorded in the directory, never a guess. */
+export function cabinLabel(person) {
+  if (!person?.cabin) return 'Cabin not set';
+  return `${person.cabin}${person.floor ? ` • ${person.floor}` : ''}${person.wing ? ` (${person.wing})` : ''}`;
+}
