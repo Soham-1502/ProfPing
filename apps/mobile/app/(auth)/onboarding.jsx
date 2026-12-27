@@ -41,8 +41,8 @@ const SLIDES = [
   {
     id: 'slide-3',
     image: require('../../assets/onboarding-slide3.jpg'),
-    headline: 'Interactive Campus Maps',
-    body: 'A live digital twin of your department. See exactly which desk, lab, or lecture hall your professor is currently in.',
+    headline: 'Find the Right Cabin',
+    body: 'Browse faculty cabins floor by floor, with the status each person last shared.',
   },
   {
     id: 'slide-4',

@@ -15,7 +15,7 @@ const faculty = (uid, name, department, designation, cabin, state, message, minu
   isHod: designation.includes('HOD'),
   email: `${uid}@sfit.ac.in`,
   cabin,
-  floor: '3rd Floor',
+  floor: { 2: '2nd Floor', 3: '3rd Floor', 4: '4th Floor' }[cabin.match(/\d/)?.[0]],
   wing: 'Academic Wing',
   intercom: 'Ext. 3010',
   officeHours: '10:00 AM - 12:00 PM',
