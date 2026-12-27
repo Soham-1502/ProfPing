@@ -1,53 +1,94 @@
 {
   "rules": {
     "users": {
+      ".read": "auth != null && auth.token.email_verified === true && (auth.token.role === 'principal' || auth.token.role === 'hod') && root.child('users/' + auth.uid + '/is_active').val() !== false",
       "$uid": {
-        ".read": "auth != null && auth.token.email_verified === true && (auth.token.email.matches(/.*@student\\.sfit\\.ac\\.in$/) || auth.token.email.matches(/.*@sfit\\.ac\\.in$/)) && (auth.uid === $uid || auth.token.role === 'principal')",
-        ".write": false
+        ".read": "auth != null && auth.token.email_verified === true && auth.uid === $uid",
+        "name": { ".write": "auth != null && auth.uid === $uid && data.parent().exists() && root.child('users/' + auth.uid + '/is_active').val() !== false", ".validate": "newData.isString() && newData.val().length <= 100" },
+        "displayName": { ".write": "auth != null && auth.uid === $uid && data.parent().exists() && root.child('users/' + auth.uid + '/is_active').val() !== false", ".validate": "newData.isString() && newData.val().length <= 100" },
+        "photoURL": { ".write": "auth != null && auth.uid === $uid && data.parent().exists() && root.child('users/' + auth.uid + '/is_active').val() !== false", ".validate": "newData.isString() && newData.val().length <= 2000 && newData.val().beginsWith('https://')" },
+        "rollNumber": { ".write": "auth != null && auth.uid === $uid && data.parent().exists()", ".validate": "newData.isString() && newData.val().length <= 20" },
+        "pid": { ".write": "auth != null && auth.uid === $uid && data.parent().exists()", ".validate": "newData.isString() && newData.val().matches(/^([0-9]{6})?$/)" },
+        "hasDeclaredDept": { ".write": "auth != null && auth.uid === $uid && data.parent().exists()", ".validate": "newData.isBoolean()" },
+        "department": { ".write": "auth != null && auth.uid === $uid && auth.token.role === 'student' && data.parent().exists()", ".validate": "newData.isString() && newData.val().matches(/^(CMPN|INFT|ECS|EXTC|ELEC|MECH|ASH)$/)" },
+        "is_active": { ".write": "auth != null && auth.token.email_verified === true && data.parent().child('role').val() === 'student' && (auth.token.role === 'principal' || (auth.token.role === 'hod' && auth.token.department === data.parent().child('department').val()))", ".validate": "newData.isBoolean()" }
       }
     },
     "preapproved_users": {
-      ".read": "auth != null && auth.token.email_verified === true && (auth.token.email.matches(/.*@student\\.sfit\\.ac\\.in$/) || auth.token.email.matches(/.*@sfit\\.ac\\.in$/))",
-      ".write": "auth != null && auth.token.email_verified === true && (auth.token.role === 'principal' || auth.token.role === 'hod')"
+      ".read": false,
+      ".write": false,
+      ".indexOn": ["email"]
     },
     "faculty": {
-      ".read": "auth != null && auth.token.email_verified === true && (auth.token.email.matches(/.*@student\\.sfit\\.ac\\.in$/) || auth.token.email.matches(/.*@sfit\\.ac\\.in$/))",
-      ".write": false
+      ".read": "auth != null && auth.token.email_verified === true && (auth.token.email.endsWith('@sfit.ac.in') || auth.token.email.endsWith('@student.sfit.ac.in')) && root.child('users/' + auth.uid + '/is_active').val() !== false",
+      ".write": false,
+      ".indexOn": ["email"],
+      "$uid": {
+        "officeHours": { ".write": "auth != null && auth.uid === $uid && (auth.token.role === 'faculty' || auth.token.role === 'hod') && data.parent().exists() && root.child('users/' + auth.uid + '/is_active').val() !== false", ".validate": "newData.isString() && newData.val().length <= 100" },
+        "intercom": { ".write": "auth != null && auth.uid === $uid && (auth.token.role === 'faculty' || auth.token.role === 'hod') && data.parent().exists() && root.child('users/' + auth.uid + '/is_active').val() !== false", ".validate": "newData.isString() && newData.val().length <= 30" },
+        "photoURL": { ".write": "auth != null && auth.uid === $uid && (auth.token.role === 'faculty' || auth.token.role === 'hod') && data.parent().exists() && root.child('users/' + auth.uid + '/is_active').val() !== false", ".validate": "newData.isString() && newData.val().length <= 2000 && newData.val().beginsWith('https://')" }
+      }
     },
     "status": {
-      ".read": "auth != null && auth.token.email_verified === true && (auth.token.email.matches(/.*@student\\.sfit\\.ac\\.in$/) || auth.token.email.matches(/.*@sfit\\.ac\\.in$/))",
+      ".read": "auth != null && auth.token.email_verified === true && (auth.token.email.endsWith('@sfit.ac.in') || auth.token.email.endsWith('@student.sfit.ac.in')) && root.child('users/' + auth.uid + '/is_active').val() !== false",
       "$uid": {
-        ".write": "auth != null && auth.token.email_verified === true && auth.token.email.matches(/.*@sfit\\.ac\\.in$/) && auth.uid === $uid && auth.token.role === 'faculty'",
-        ".validate": "newData.hasChildren(['state','updatedAt']) && newData.child('state').val().matches(/^(available|busy|in_lecture|off_campus)$/) && newData.child('updatedAt').val() === now",
-        "message": { ".validate": "newData.isString() && newData.val().length <= 140" }
+        ".write": "auth != null && auth.token.email_verified === true && auth.uid === $uid && (auth.token.role === 'faculty' || auth.token.role === 'hod') && root.child('users/' + auth.uid + '/is_active').val() !== false",
+        ".validate": "newData.hasChildren(['state','updatedAt'])",
+        "state": { ".validate": "newData.val() === 'available' || newData.val() === 'busy' || newData.val() === 'in_lecture' || newData.val() === 'off_campus'" },
+        "message": { ".validate": "newData.isString() && newData.val().length <= 140" },
+        "updatedAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
       }
     },
     "logs": {
+      ".read": "auth != null && auth.token.email_verified === true && auth.token.role === 'principal'",
       "$uid": {
-        ".read": "auth != null && auth.token.email_verified === true && (auth.token.role === 'principal' || (auth.token.role === 'hod' && auth.token.department === root.child('users').child($uid).child('department').val()))",
+        ".read": "auth != null && auth.token.email_verified === true && (auth.uid === $uid || (auth.token.role === 'hod' && auth.token.department === root.child('faculty/' + $uid + '/department').val()))",
         "$logId": {
-          ".write": "auth != null && auth.token.email_verified === true && auth.token.email.matches(/.*@sfit\\.ac\\.in$/) && auth.uid === $uid && auth.token.role === 'faculty' && !data.exists()",
-          ".validate": "newData.hasChildren(['state','timestamp']) && newData.child('timestamp').val() === now"
+          ".write": "auth != null && auth.token.email_verified === true && auth.uid === $uid && (auth.token.role === 'faculty' || auth.token.role === 'hod') && !data.exists() && root.child('users/' + auth.uid + '/is_active').val() !== false",
+          ".validate": "newData.hasChildren(['state','timestamp'])",
+          "state": { ".validate": "newData.val() === 'available' || newData.val() === 'busy' || newData.val() === 'in_lecture' || newData.val() === 'off_campus'" },
+          "message": { ".validate": "newData.isString() && newData.val().length <= 140" },
+          "timestamp": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
         }
       }
     },
     "studentAccess": {
+      ".read": "auth != null && auth.token.email_verified === true && (auth.token.role === 'principal' || auth.token.role === 'hod')",
       "$uid": {
-        ".read": "auth != null && auth.token.email_verified === true && (auth.uid === $uid || auth.token.role === 'principal' || auth.token.role === 'hod')",
-        ".write": "auth != null && auth.token.email_verified === true && (auth.uid === $uid || auth.token.role === 'hod' || auth.token.role === 'principal')"
+        ".read": "auth != null && auth.uid === $uid",
+        "name": { ".write": "auth != null && auth.uid === $uid && auth.token.role === 'student'", ".validate": "newData.isString() && newData.val().length <= 100" },
+        "email": { ".write": "auth != null && auth.uid === $uid && auth.token.role === 'student'", ".validate": "newData.val() === auth.token.email" },
+        "department": { ".write": "auth != null && auth.uid === $uid && auth.token.role === 'student'", ".validate": "newData.isString() && newData.val().matches(/^(CMPN|INFT|ECS|EXTC|ELEC|MECH|ASH)$/)" },
+        "rollNumber": { ".write": "auth != null && auth.uid === $uid && auth.token.role === 'student'", ".validate": "newData.isString() && newData.val().length <= 20" },
+        "pid": { ".write": "auth != null && auth.uid === $uid && auth.token.role === 'student'", ".validate": "newData.isString() && newData.val().matches(/^([0-9]{6})?$/)" },
+        "photoURL": { ".write": "auth != null && auth.uid === $uid && auth.token.role === 'student'", ".validate": "newData.isString() && newData.val().length <= 2000 && newData.val().beginsWith('https://')" },
+        "hasDeclaredDept": { ".write": "auth != null && auth.uid === $uid && auth.token.role === 'student'", ".validate": "newData.isBoolean()" },
+        "lastSeen": { ".write": "auth != null && auth.uid === $uid && auth.token.role === 'student'", ".validate": "newData.isNumber()" },
+        "revoked": { ".write": "auth != null && auth.token.email_verified === true && (auth.token.role === 'principal' || (auth.token.role === 'hod' && auth.token.department === root.child('users/' + $uid + '/department').val()))", ".validate": "newData.isBoolean()" }
       }
     },
     "settings": {
       "institution": {
-        ".read": "auth != null && auth.token.email_verified === true && (auth.token.email.matches(/.*@student\\.sfit\\.ac\\.in$/) || auth.token.email.matches(/.*@sfit\\.ac\\.in$/))",
-        ".write": "auth != null && auth.token.email_verified === true && auth.token.role === 'principal'"
+        ".read": "auth != null && auth.token.email_verified === true && (auth.token.email.endsWith('@sfit.ac.in') || auth.token.email.endsWith('@student.sfit.ac.in'))",
+        ".write": false
+      }
+    },
+    "departments": {
+      "$dept": {
+        "settings": {
+          ".read": "auth != null && auth.token.email_verified === true && auth.token.email.endsWith('@sfit.ac.in')",
+          ".write": "auth != null && auth.token.email_verified === true && (auth.token.role === 'principal' || (auth.token.role === 'hod' && auth.token.department === $dept))"
+        }
       }
     },
     "notifyRequests": {
-      ".read": "auth != null && auth.token.email_verified === true",
-      "$facultyUid": {
-        "$studentUid": {
-          ".write": "auth != null && auth.token.email_verified === true && (auth.uid === $studentUid || auth.token.role === 'principal')"
+      "$studentUid": {
+        ".read": "auth != null && auth.uid === $studentUid",
+        "$facultyUid": {
+          ".write": "auth != null && auth.token.email_verified === true && auth.uid === $studentUid && root.child('users/' + auth.uid + '/is_active').val() !== false",
+          ".validate": "newData.val() === true"
         }
       }
     }

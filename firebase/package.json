@@ -4,11 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/rules.test.js",
+    "test": "firebase emulators:exec --only database --project demo-profping \"node --test tests/rules.test.js\"",
     "set-role": "node scripts/setRole.js",
     "seed-data": "node scripts/seedData.js"
   },
   "dependencies": {
     "firebase-admin": "^13.1.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^14.0.0"
   }
 }
