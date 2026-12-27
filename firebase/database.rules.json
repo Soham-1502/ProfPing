@@ -39,6 +39,7 @@
         "state": { ".validate": "newData.val() === 'available' || newData.val() === 'busy' || newData.val() === 'in_lecture' || newData.val() === 'off_campus'" },
         "message": { ".validate": "newData.isString() && newData.val().length <= 140" },
         "updatedAt": { ".validate": "newData.val() === now" },
+        "revertAt": { ".validate": "newData.isNumber() && newData.val() > now" },
         "$other": { ".validate": false }
       }
     },
@@ -52,6 +53,7 @@
           "state": { ".validate": "newData.val() === 'available' || newData.val() === 'busy' || newData.val() === 'in_lecture' || newData.val() === 'off_campus'" },
           "message": { ".validate": "newData.isString() && newData.val().length <= 140" },
           "timestamp": { ".validate": "newData.val() === now" },
+          "revertAt": { ".validate": "newData.isNumber() && newData.val() > now" },
           "$other": { ".validate": false }
         }
       }

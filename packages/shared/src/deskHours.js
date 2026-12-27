@@ -105,31 +105,18 @@ export function calculateDailyDeskHours(logs, targetDate, options = {}) {
     .filter((l) => l && typeof l.timestamp === 'number')
     .sort((a, b) => a.timestamp - b.timestamp);
 
-  // 2. Filter logs relevant to targetDate (including last log prior to day start if any)
-  const priorLogs = sorted.filter((l) => l.timestamp < startOfDay.getTime());
+  // 2. Only this day's logs count: a status never carries over to another day, so one
+  //    "available" broadcast cannot earn desk hours on days the person never came in.
   const dayLogs = sorted.filter((l) => l.timestamp >= startOfDay.getTime() && l.timestamp <= endOfDay.getTime());
 
-  // Effective logs starting from beginning of day
-  const effectiveDayLogs = [];
-  if (priorLogs.length > 0 && (dayLogs.length === 0 || dayLogs[0].timestamp > startOfDay.getTime())) {
-    const carryOver = priorLogs[priorLogs.length - 1];
-    effectiveDayLogs.push({
-      ...carryOver,
-      timestamp: startOfDay.getTime(),
-    });
-  }
-  effectiveDayLogs.push(...dayLogs);
-
-  // 3. Deduplicate / merge consecutive entries with same state
+  // 3. Merge consecutive entries with the same state, unless the earlier one had already expired
   const deduplicated = [];
-  for (const entry of effectiveDayLogs) {
-    if (deduplicated.length === 0) {
-      deduplicated.push(entry);
+  for (const entry of dayLogs) {
+    const prev = deduplicated[deduplicated.length - 1];
+    if (prev && prev.state === entry.state && !(prev.revertAt <= entry.timestamp)) {
+      deduplicated[deduplicated.length - 1] = { ...prev, revertAt: entry.revertAt };
     } else {
-      const prev = deduplicated[deduplicated.length - 1];
-      if (prev.state !== entry.state) {
-        deduplicated.push(entry);
-      }
+      deduplicated.push(entry);
     }
   }
 
@@ -162,10 +149,12 @@ export function calculateDailyDeskHours(logs, targetDate, options = {}) {
       }
     }
 
-    const durationMs = clipToWorkingHours(current.timestamp, intervalEnd, target, settings);
+    // An auto-reset ends the status early; the rest of the interval is off campus.
+    const statusEnd = current.revertAt ? Math.min(current.revertAt, intervalEnd) : intervalEnd;
     if (stateDurationsMs[current.state] !== undefined) {
-      stateDurationsMs[current.state] += durationMs;
+      stateDurationsMs[current.state] += clipToWorkingHours(current.timestamp, statusEnd, target, settings);
     }
+    stateDurationsMs[STATUS_KEYS.OFF_CAMPUS] += clipToWorkingHours(statusEnd, intervalEnd, target, settings);
   }
 
   const msToHours = (ms) => Math.round((ms / (1000 * 60 * 60)) * 100) / 100;
@@ -182,4 +171,13 @@ export function calculateDailyDeskHours(logs, targetDate, options = {}) {
     stateDurationsHours,
     logCount: deduplicated.length,
   };
+}
+
+/**
+ * The status to show right now. Expiry is applied when reading, so auto-reset works
+ * even if the faculty member's app is closed.
+ */
+export function effectiveStatus(status, now = Date.now()) {
+  if (!status?.revertAt || status.revertAt > now) return status;
+  return { state: STATUS_KEYS.OFF_CAMPUS, message: '', updatedAt: status.revertAt };
 }

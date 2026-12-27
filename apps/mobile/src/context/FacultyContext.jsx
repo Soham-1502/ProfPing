@@ -38,6 +38,18 @@ const FacultyContext = createContext({
   revertTime: '4:00 PM',
 });
 
+/** When the next broadcast should expire: a preset duration, or the next occurrence of a chosen time. */
+function computeRevertAt(presetId, customDate) {
+  if (presetId === 'custom' && customDate) {
+    const target = new Date();
+    target.setHours(customDate.getHours(), customDate.getMinutes(), 0, 0);
+    if (target.getTime() <= Date.now()) target.setDate(target.getDate() + 1);
+    return target.getTime();
+  }
+  const minutes = TIME_PRESETS.find((p) => p.id === presetId)?.minutes || 60;
+  return Date.now() + minutes * 60 * 1000;
+}
+
 const STORAGE_KEY_AUTO_RESET = '@profping_faculty_auto_reset';
 const STORAGE_KEY_PRESET = '@profping_faculty_preset';
 const STORAGE_KEY_STATUS = '@profping_faculty_status_state';
@@ -45,7 +57,7 @@ const STORAGE_KEY_NOTE = '@profping_faculty_status_note';
 const STORAGE_KEY_TIME = '@profping_faculty_status_time';
 
 export function FacultyProvider({ children }) {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const facultyUid = user?.uid || null;
 
   // Instant synchronous cache read for this specific faculty member
@@ -55,6 +67,7 @@ export function FacultyProvider({ children }) {
   const [customNote, setCustomNote] = useState(initialCache?.message || '');
   const [lastUpdatedTime, setLastUpdatedTime] = useState(initialCache?.updatedAt || Date.now());
   const [statusLoaded, setStatusLoaded] = useState(false);
+  const [activeRevertAt, setActiveRevertAt] = useState(initialCache?.revertAt || null);
 
   const [logs, setLogs] = useState([]);
   const [logsLoaded, setLogsLoaded] = useState(false);
@@ -139,6 +152,7 @@ export function FacultyProvider({ children }) {
             setCustomNote(val.message);
             safeStorage.setItem(`${STORAGE_KEY_NOTE}_${facultyUid}`, val.message);
           }
+          setActiveRevertAt(val.revertAt || null);
           if (val.updatedAt) {
             setLastUpdatedTime(val.updatedAt);
             safeStorage.setItem(`${STORAGE_KEY_TIME}_${facultyUid}`, String(val.updatedAt));
@@ -221,11 +235,14 @@ export function FacultyProvider({ children }) {
       safeStorage.setItem(`${STORAGE_KEY_TIME}_${facultyUid}`, String(now));
     }
 
-    // 2. Network broadcast to Firebase RTDB
-    return await broadcastStatus(facultyUid, backendState, message, {
-      email: user?.email,
-      directoryUid: profile?.directoryUid || profile?.uid,
-    });
+    // 2. Network broadcast. The expiry is stored with the status, so it applies with the app closed.
+    const revertAt =
+      autoResetEnabled && backendState !== STATUS_KEYS.OFF_CAMPUS
+        ? computeRevertAt(selectedPreset, customRevertDate)
+        : null;
+    const result = await broadcastStatus(facultyUid, backendState, message, revertAt);
+    setActiveRevertAt(revertAt);
+    return result;
   };
 
   return (
@@ -249,6 +266,7 @@ export function FacultyProvider({ children }) {
         customRevertDate,
         setCustomRevertDate,
         revertTime,
+        activeRevertAt,
       }}
     >
       {children}

@@ -53,6 +53,8 @@ test('faculty broadcast only their own status, with a valid state', async () => 
   await assertFails(set(ref(faculty(), 'status/other'), status()));
   await assertFails(set(ref(faculty(), 'status/fac'), { ...status(), state: 'asleep' }));
   await assertFails(set(ref(student(), 'status/stu'), status()));
+  await assertSucceeds(set(ref(faculty(), 'status/fac'), { ...status(), revertAt: Date.now() + 3600000 }));
+  await assertFails(set(ref(faculty(), 'status/fac'), { ...status(), revertAt: Date.now() - 3600000 }));
 });
 
 test('logs are append-only and department scoped', async () => {

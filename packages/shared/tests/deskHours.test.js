@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateDailyDeskHours } from '../src/deskHours.js';
+import { calculateDailyDeskHours, effectiveStatus } from '../src/deskHours.js';
 import { STATUS_KEYS } from '../src/constants.js';
 
 test('Returns zero hours when log array is empty or null', () => {
@@ -84,4 +84,27 @@ test('Correctly sorts out-of-order server timestamps', () => {
   // 10:00 to 12:00 in_lecture = 2 hrs
   assert.equal(result.stateDurationsHours[STATUS_KEYS.AVAILABLE], 1.0);
   assert.equal(result.stateDurationsHours[STATUS_KEYS.IN_LECTURE], 2.0);
+});
+
+test('A status does not carry over to later days', () => {
+  const friday = new Date(2026, 11, 18, 16, 0).getTime();
+  const logs = [{ state: STATUS_KEYS.AVAILABLE, timestamp: friday }];
+  for (const day of [19, 20, 23]) {
+    assert.equal(calculateDailyDeskHours(logs, new Date(2026, 11, day)).deskHours, 0);
+  }
+});
+
+test('Desk hours stop at the auto-reset time', () => {
+  const day = new Date(2026, 9, 21);
+  const timestamp = new Date(day).setHours(10, 0, 0, 0);
+  const revertAt = new Date(day).setHours(11, 0, 0, 0);
+  const result = calculateDailyDeskHours([{ state: STATUS_KEYS.AVAILABLE, timestamp, revertAt }], day);
+  assert.equal(result.deskHours, 1);
+  assert.equal(result.stateDurationsHours[STATUS_KEYS.OFF_CAMPUS], 6.5);
+});
+
+test('An expired status reads as off campus', () => {
+  const status = { state: STATUS_KEYS.AVAILABLE, message: 'In cabin', updatedAt: 1, revertAt: 1000 };
+  assert.equal(effectiveStatus(status, 999), status);
+  assert.equal(effectiveStatus(status, 1000).state, STATUS_KEYS.OFF_CAMPUS);
 });

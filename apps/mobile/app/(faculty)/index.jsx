@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -132,13 +132,13 @@ export default function FacultyHomeScreen({ initialTab = 'home' }) {
     customRevertDate,
     setCustomRevertDate,
     revertTime,
+    activeRevertAt,
   } = useFaculty();
 
   // Local transient states
   const [broadcasting, setBroadcasting] = useState(false);
   const [broadcastBannerSuccess, setBroadcastBannerSuccess] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
-  const resetTimeoutRef = useRef(null);
 
   // Temporary typing area note state
   const [typingNote, setTypingNote] = useState('');
@@ -184,13 +184,6 @@ export default function FacultyHomeScreen({ initialTab = 'home' }) {
     router.replace('/(auth)/login');
   };
 
-  // Ensure any timeout is cleared on unmount
-  useEffect(() => {
-    return () => {
-      if (resetTimeoutRef.current) clearTimeout(resetTimeoutRef.current);
-    };
-  }, []);
-
   // Handle 1-Tap status button tap:
   // Checks if text is typed -> sends together with status and immediately empties text box.
   // If text box is empty -> sends status with blank note (''), stopping old messages from attaching.
@@ -219,35 +212,6 @@ export default function FacultyHomeScreen({ initialTab = 'home' }) {
       if (res?.success) {
         setBroadcastBannerSuccess(true);
         setTimeout(() => setBroadcastBannerSuccess(false), 3500);
-
-        // Schedule auto-revert to Available if enabled
-        if (resetTimeoutRef.current) clearTimeout(resetTimeoutRef.current);
-        if (autoResetEnabled && backendState !== STATUS_KEYS.AVAILABLE) {
-          let delayMs = 60 * 60 * 1000;
-          if (selectedPreset === 'custom' && customRevertDate) {
-            const now = new Date();
-            const target = new Date(customRevertDate);
-            target.setFullYear(now.getFullYear(), now.getMonth(), now.getDate());
-            if (target.getTime() <= now.getTime()) {
-              target.setDate(target.getDate() + 1);
-            }
-            delayMs = Math.max(target.getTime() - now.getTime(), 1000);
-          } else {
-            const presetObj = TIME_PRESETS.find((p) => p.id === selectedPreset);
-            if (presetObj && presetObj.minutes) {
-              delayMs = presetObj.minutes * 60 * 1000;
-            }
-          }
-
-          resetTimeoutRef.current = setTimeout(async () => {
-            const defaultCard = STATUS_CARDS.find((c) => c.id === 'available') || STATUS_CARDS[0];
-            try {
-              await broadcastStatusToFirebase(defaultCard.backendState, '');
-            } catch (e) {
-              console.error('Auto-reset broadcast error:', e);
-            }
-          }, delayMs);
-        }
       }
     } catch (err) {
       console.error('Broadcast failed:', err);
@@ -405,7 +369,9 @@ export default function FacultyHomeScreen({ initialTab = 'home' }) {
                     {activeCardObj.label}{' '}
                   </Text>
                   <Text style={[styles.liveBannerReset, { color: activeCardObj.bannerText || '#14532D' }]}>
-                    {autoResetEnabled ? `(Resets at ${revertTime})` : '(No auto-reset)'}
+                    {activeRevertAt
+                      ? `(Resets at ${new Date(activeRevertAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})`
+                      : '(No auto-reset)'}
                   </Text>
                 </Text>
               </View>
@@ -550,7 +516,7 @@ export default function FacultyHomeScreen({ initialTab = 'home' }) {
                   <Ionicons name="alarm-outline" size={20} color="#4326B6" style={{ marginRight: 10 }} />
                   <View>
                     <Text style={styles.autoResetTitle}>Auto-Reset Status</Text>
-                    <Text style={styles.autoResetSubtitle}>Reverts to 'Not Signed' at cutoff</Text>
+                    <Text style={styles.autoResetSubtitle}>Sets your next broadcast to expire to Off Campus</Text>
                   </View>
                 </View>
                 <Switch
