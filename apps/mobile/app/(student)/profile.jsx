@@ -173,6 +173,20 @@ export default function StudentProfilePage() {
     }
   };
 
+  const changeDepartment = async (code) => {
+    closeAlert();
+    try {
+      await updateStudentDepartment(code);
+    } catch (err) {
+      console.warn('Department save:', err.message);
+      showAlert({
+        title: 'Department Not Changed',
+        message: 'Could not save your department. Check your connection and try again.',
+        type: 'error',
+      });
+    }
+  };
+
   const handleSelectDepartment = () => {
     showAlert({
       title: 'Select Department',
@@ -185,10 +199,7 @@ export default function StudentProfilePage() {
         title: `${d.code} (${d.name})`,
         subtitle: `Enrolled in ${d.code} Department`,
         selected: studentDept === d.code,
-        onPress: () => {
-          updateStudentDepartment(d.code);
-          closeAlert();
-        },
+        onPress: () => changeDepartment(d.code),
       })),
       onPrimaryPress: closeAlert,
     });

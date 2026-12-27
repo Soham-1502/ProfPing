@@ -92,3 +92,17 @@ test('notify requests are private to the student', async () => {
   await assertSucceeds(set(ref(student(), 'notifyRequests/stu/fac'), true));
   await assertFails(get(ref(student('other'), 'notifyRequests/stu')));
 });
+
+test('a student saves their department to both records in one write', async () => {
+  const change = (department) => ({
+    'users/stu/department': department,
+    'users/stu/hasDeclaredDept': true,
+    'studentAccess/stu/department': department,
+    'studentAccess/stu/hasDeclaredDept': true,
+    'studentAccess/stu/name': 'S',
+    'studentAccess/stu/email': 'stu@student.sfit.ac.in',
+    'studentAccess/stu/lastSeen': Date.now(),
+  });
+  await assertSucceeds(update(ref(student()), change('INFT')));
+  await assertFails(update(ref(student()), change('NOPE')));
+});
