@@ -23,8 +23,7 @@ import {
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
 import { useAuth } from '../../src/context/AuthContext';
-import { ref, onValue, off, get } from 'firebase/database';
-import { db } from '../../src/services/firebase';
+import { subscribeToDepartment } from '../../src/services/facultyService';
 import { STATUS_KEYS, DEFAULT_INSTITUTION_SETTINGS, calculateDailyDeskHours } from '@profping/shared';
 
 // ── Status Config Matching Campus Clarity Design System ──────────────────────
@@ -111,137 +110,33 @@ export default function HodDepartmentScreen() {
   const [liveStatuses, setLiveStatuses] = useState({});
   const [facultyRoster, setFacultyRoster] = useState([]);
   const [facultyLogs, setFacultyLogs] = useState({});
-  const [usersMap, setUsersMap] = useState({});
   const [institutionSettings, setInstitutionSettings] = useState(DEFAULT_INSTITUTION_SETTINGS);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('ALL');
   const [refreshing, setRefreshing] = useState(false);
 
-  // Helper to resolve live status across multi-key mappings
-  const resolveLiveStatus = (f) => {
-    if (!f) return {};
-    const email = (f.email || '').toLowerCase().trim();
-    // 1. Direct UID match
-    if (f.uid && liveStatuses[f.uid]) return liveStatuses[f.uid];
-    // 2. Auth UID on faculty record
-    if (f.authUid && liveStatuses[f.authUid]) return liveStatuses[f.authUid];
-    // 3. User mapping match via users table
-    const userMatchUid = Object.keys(usersMap || {}).find(
-      (uId) => (usersMap[uId]?.email || '').toLowerCase().trim() === email
-    );
-    if (userMatchUid && liveStatuses[userMatchUid]) return liveStatuses[userMatchUid];
-    // 4. Status entry with matching email
-    const statusWithEmail = Object.values(liveStatuses || {}).find(
-      (st) => (st?.email || '').toLowerCase().trim() === email
-    );
-    if (statusWithEmail) return statusWithEmail;
-    // 5. Fallback to faculty record's status
-    return f.status || {};
+  const resolveLiveStatus = (f) => liveStatuses[f?.uid] || f?.status || {};
+
+  const receive = (data) => {
+    setLiveStatuses(data.statuses);
+    setFacultyRoster(data.roster);
+    setFacultyLogs(data.logs);
+    setInstitutionSettings(data.settings);
   };
 
-  // 1. Subscribe to live Firebase RTDB statuses, faculty, users, logs & settings
-  useEffect(() => {
-    // Live Statuses
-    const statusRef = ref(db, 'status');
-    const unsubStatus = onValue(statusRef, (snapshot) => {
-      if (snapshot.exists()) {
-        setLiveStatuses(snapshot.val() || {});
-      }
-    });
+  useEffect(() => subscribeToDepartment(effectiveDept, receive), [effectiveDept]);
 
-    // Faculty Directory
-    const facultyRef = ref(db, 'faculty');
-    const unsubFaculty = onValue(facultyRef, (snapshot) => {
-      if (snapshot.exists()) {
-        const allF = snapshot.val() || {};
-        const deptFaculty = Object.entries(allF)
-          .map(([uid, f]) => ({ uid, ...f }))
-          .filter((f) => {
-            const facDept = (f.department || '').toUpperCase();
-            return facDept === effectiveDept || facDept.includes(effectiveDept);
-          });
-        setFacultyRoster(deptFaculty);
-      } else {
-        setFacultyRoster([]);
-      }
-    });
-
-    // Users (for authUid to faculty linkage)
-    const usersRef = ref(db, 'users');
-    const unsubUsers = onValue(usersRef, (snapshot) => {
-      if (snapshot.exists()) {
-        setUsersMap(snapshot.val() || {});
-      }
-    });
-
-    // Logs (for desk hour computation)
-    const logsRef = ref(db, 'logs');
-    const unsubLogs = onValue(logsRef, (snapshot) => {
-      if (snapshot.exists()) {
-        setFacultyLogs(snapshot.val() || {});
-      }
-    });
-
-    // Institution Settings
-    const settingsRef = ref(db, 'settings');
-    const unsubSettings = onValue(settingsRef, (snapshot) => {
-      if (snapshot.exists()) {
-        setInstitutionSettings({ ...DEFAULT_INSTITUTION_SETTINGS, ...snapshot.val() });
-      }
-    });
-
-    return () => {
-      off(statusRef);
-      off(facultyRef);
-      off(usersRef);
-      off(logsRef);
-      off(settingsRef);
-    };
-  }, [effectiveDept]);
-
-  const onRefresh = async () => {
+  // The listeners are already live; this only gives pull-to-refresh its feedback.
+  const onRefresh = () => {
     setRefreshing(true);
-    try {
-      const [snapStatus, snapFaculty, snapUsers, snapLogs, snapSettings] = await Promise.all([
-        get(ref(db, 'status')),
-        get(ref(db, 'faculty')),
-        get(ref(db, 'users')),
-        get(ref(db, 'logs')),
-        get(ref(db, 'settings')),
-      ]);
-
-      if (snapStatus.exists()) setLiveStatuses(snapStatus.val() || {});
-      if (snapFaculty.exists()) {
-        const allF = snapFaculty.val() || {};
-        const deptFaculty = Object.entries(allF)
-          .map(([uid, f]) => ({ uid, ...f }))
-          .filter((f) => {
-            const facDept = (f.department || '').toUpperCase();
-            return facDept === effectiveDept || facDept.includes(effectiveDept);
-          });
-        setFacultyRoster(deptFaculty);
-      }
-      if (snapUsers.exists()) setUsersMap(snapUsers.val() || {});
-      if (snapLogs.exists()) setFacultyLogs(snapLogs.val() || {});
-      if (snapSettings.exists()) {
-        setInstitutionSettings({ ...DEFAULT_INSTITUTION_SETTINGS, ...snapSettings.val() });
-      }
-    } catch (_) {}
-    setRefreshing(false);
+    setTimeout(() => setRefreshing(false), 500);
   };
 
   // Helper to compute desk hours for a faculty member
   const getTodayDeskHours = (f) => {
     if (!f) return 0;
-    const email = (f.email || '').toLowerCase().trim();
-    const userMatchUid = Object.keys(usersMap || {}).find(
-      (uId) => (usersMap[uId]?.email || '').toLowerCase().trim() === email
-    );
-    const rawLogs =
-      facultyLogs[f.uid] ||
-      (f.authUid && facultyLogs[f.authUid]) ||
-      (userMatchUid && facultyLogs[userMatchUid]);
+    const rawLogs = facultyLogs[f.uid];
     if (!rawLogs) return 0;
     const logsArray = Object.entries(rawLogs).map(([id, val]) => ({
       id,
@@ -262,7 +157,7 @@ export default function HodDepartmentScreen() {
 
     facultyRoster.forEach((f) => {
       const live = resolveLiveStatus(f);
-      const st = (live.state || STATUS_KEYS.AVAILABLE).toLowerCase();
+      const st = (live.state || STATUS_KEYS.OFF_CAMPUS).toLowerCase();
       if (st === 'available') availableCount++;
       else if (st === 'in_lecture') inLectureCount++;
       else if (st === 'busy') busyCount++;
@@ -276,13 +171,13 @@ export default function HodDepartmentScreen() {
       busyCount,
       offCampusCount,
     };
-  }, [facultyRoster, liveStatuses, usersMap]);
+  }, [facultyRoster, liveStatuses]);
 
   // Filter roster
   const filteredRoster = useMemo(() => {
     return facultyRoster.filter((f) => {
       const live = resolveLiveStatus(f);
-      const state = (live.state || STATUS_KEYS.AVAILABLE).toLowerCase();
+      const state = (live.state || STATUS_KEYS.OFF_CAMPUS).toLowerCase();
 
       // Filter chip match
       if (activeFilter !== 'ALL' && state !== activeFilter) {
@@ -301,7 +196,7 @@ export default function HodDepartmentScreen() {
 
       return true;
     });
-  }, [facultyRoster, liveStatuses, usersMap, activeFilter, searchQuery]);
+  }, [facultyRoster, liveStatuses, activeFilter, searchQuery]);
 
   if (!fontsLoaded) {
     return (
@@ -498,7 +393,7 @@ export default function HodDepartmentScreen() {
             <View style={styles.liveDotRing}>
               <View style={styles.liveDotCore} />
             </View>
-            <Text style={styles.liveIndicatorText}>Live RTDB</Text>
+            <Text style={styles.liveIndicatorText}>Live</Text>
           </View>
         </View>
 
@@ -517,7 +412,7 @@ export default function HodDepartmentScreen() {
           ) : (
             filteredRoster.map((fac) => {
               const live = resolveLiveStatus(fac);
-              const state = (live.state || STATUS_KEYS.AVAILABLE).toLowerCase();
+              const state = (live.state || STATUS_KEYS.OFF_CAMPUS).toLowerCase();
               const badge = BADGE_MAP[state] || BADGE_MAP.available;
               const updatedInfo = getFacultyUpdatedInfo(fac, live);
               const todayDeskHours = getTodayDeskHours(fac);

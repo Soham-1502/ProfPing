@@ -48,7 +48,7 @@ const SLIDES = [
     id: 'slide-4',
     image: require('../../assets/onboarding-slide4.jpg'),
     headline: 'Never Wait Outside Again',
-    body: 'Skip the waiting game. Star your important professors and get automatic push notifications the second they switch to "Available".',
+    body: 'Skip the waiting game. Star your important professors and ask to be notified when they switch to "Available" (push delivery is on the roadmap).',
   },
 ];
 
