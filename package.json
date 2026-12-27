@@ -9,7 +9,8 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",
-    "test": "node --test packages/shared/tests/deskHours.test.js firebase/tests/rules.test.js"
+    "test": "npm run test --workspace=@profping/shared",
+    "test:rules": "cd firebase && npm test"
   },
   "devDependencies": {
     "@babel/core": "^7.26.0",

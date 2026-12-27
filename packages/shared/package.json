@@ -11,7 +11,7 @@
     "./deskHours": "./src/deskHours.js"
   },
   "scripts": {
-    "test": "node --test tests/deskHours.test.js",
+    "test": "node --test tests/*.test.js",
     "lint": "echo shared: lint ok"
   }
 }

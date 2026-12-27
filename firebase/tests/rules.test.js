@@ -1,72 +1,92 @@
 /**
- * @file rules.test.js
- * Rule verification suite for Firebase Realtime Database Security Rules
- * Validates Section 6 Role and Access Matrix from Implementation Plan.
- * Uses Node.js native test runner.
+ * Behavioural tests for the Realtime Database rules, run against the Firebase emulator.
  */
+import test, { before, after, beforeEach } from 'node:test';
+import fs from 'node:fs';
+import {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} from '@firebase/rules-unit-testing';
+import { ref, get, set, push, update, serverTimestamp } from 'firebase/database';
 
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+const rules = fs.readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8');
+let env;
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+before(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-profping', database: { rules } });
+});
+after(() => env.cleanup());
 
-const rulesPath = path.resolve(__dirname, '../database.rules.json');
-const raw = fs.readFileSync(rulesPath, 'utf8');
-const rulesJson = JSON.parse(raw);
-
-test('Rules file exists and has valid JSON syntax', () => {
-  assert.ok(rulesJson);
-  assert.ok(rulesJson.rules);
+beforeEach(async () => {
+  await env.clearDatabase();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await set(ref(ctx.database()), {
+      users: {
+        fac: { role: 'faculty', department: 'CMPN' },
+        stu: { role: 'student', department: 'CMPN' },
+        banned: { role: 'student', department: 'CMPN', is_active: false },
+      },
+      faculty: { fac: { name: 'F', department: 'CMPN' } },
+    });
+  });
 });
 
-test('Directory path /faculty is readable by any verified institutional user, write locked', () => {
-  const faculty = rulesJson.rules.faculty;
-  assert.ok(faculty['.read'].includes('auth != null'));
-  assert.ok(faculty['.read'].includes('auth.token.email_verified === true'));
-  assert.ok(faculty['.read'].includes('@student\\.sfit\\.ac\\.in'));
-  assert.equal(faculty['.write'], false);
+const db = (uid, role, department, email = `${uid}@sfit.ac.in`) =>
+  env
+    .authenticatedContext(uid, { email, email_verified: true, role, ...(department ? { department } : {}) })
+    .database();
+const faculty = () => db('fac', 'faculty', 'CMPN');
+const student = (uid = 'stu') => db(uid, 'student', null, `${uid}@student.sfit.ac.in`);
+const status = () => ({ state: 'available', message: 'hi', updatedAt: serverTimestamp() });
+
+test('anonymous visitors can read and write nothing', async () => {
+  const anon = env.unauthenticatedContext().database();
+  for (const path of ['users', 'faculty', 'status', 'logs', 'studentAccess', 'preapproved_users']) {
+    await assertFails(get(ref(anon, path)));
+    await assertFails(set(ref(anon, `${path}/x`), { a: 1 }));
+  }
 });
 
-test('Status path /status enforces faculty-only write on own record with valid state and now timestamp', () => {
-  const status = rulesJson.rules.status;
-  assert.ok(status['.read'].includes('auth != null'));
-  assert.ok(status['.read'].includes('auth.token.email_verified === true'));
-  assert.ok(status['.read'].includes('@student\\.sfit\\.ac\\.in'));
-  const uidRule = status['$uid'];
-  assert.ok(uidRule['.write'].includes('auth.uid === $uid'));
-  assert.ok(uidRule['.write'].includes("auth.token.role === 'faculty'"));
-  assert.ok(uidRule['.validate'].includes("newData.hasChildren(['state','updatedAt'])"));
-  assert.ok(uidRule['.validate'].includes('^(available|busy|in_lecture|off_campus)$'));
-  assert.ok(uidRule['.validate'].includes('=== now'));
+test('faculty broadcast only their own status, with a valid state', async () => {
+  await assertSucceeds(set(ref(faculty(), 'status/fac'), status()));
+  await assertFails(set(ref(faculty(), 'status/other'), status()));
+  await assertFails(set(ref(faculty(), 'status/fac'), { ...status(), state: 'asleep' }));
+  await assertFails(set(ref(student(), 'status/stu'), status()));
 });
 
-test('Status message length is restricted to max 140 chars', () => {
-  const messageRule = rulesJson.rules.status['$uid'].message;
-  assert.ok(messageRule['.validate'].includes('newData.val().length <= 140'));
+test('logs are append-only and department scoped', async () => {
+  const entry = push(ref(faculty(), 'logs/fac'));
+  const log = { state: 'busy', timestamp: serverTimestamp() };
+  await assertSucceeds(set(entry, log));
+  await assertFails(set(entry, log));
+  await assertSucceeds(get(ref(faculty(), 'logs/fac')));
+  await assertSucceeds(get(ref(db('h', 'hod', 'CMPN'), 'logs/fac')));
+  await assertFails(get(ref(db('h', 'hod', 'INFT'), 'logs/fac')));
+  await assertFails(get(ref(student(), 'logs/fac')));
 });
 
-test('Logs path /logs/$uid is append-only (!data.exists()) by the faculty owner with server timestamp', () => {
-  const logItemRule = rulesJson.rules.logs['$uid']['$logId'];
-  assert.ok(logItemRule['.write'].includes('auth.uid === $uid'));
-  assert.ok(logItemRule['.write'].includes("auth.token.role === 'faculty'"));
-  assert.ok(logItemRule['.write'].includes('!data.exists()'));
-  assert.ok(logItemRule['.validate'].includes('=== now'));
+test('nobody can grant themselves a role or provision staff', async () => {
+  await assertFails(set(ref(student(), 'users/stu/role'), 'principal'));
+  await assertFails(set(ref(student(), 'preapproved_users/me'), { role: 'hod' }));
+  await assertFails(set(ref(db('h', 'hod', 'CMPN'), 'preapproved_users/me'), { role: 'hod' }));
+  await assertSucceeds(set(ref(student(), 'users/stu/name'), 'New Name'));
 });
 
-test('Logs path /logs/$uid enforces department scoping for HOD and full access for Principal', () => {
-  const logReadRule = rulesJson.rules.logs['$uid']['.read'];
-  assert.ok(logReadRule.includes("auth.token.role === 'principal'"));
-  assert.ok(logReadRule.includes("auth.token.role === 'hod'"));
-  assert.ok(logReadRule.includes("auth.token.department === root.child('users').child($uid).child('department').val()"));
+test('a revoked student cannot read data or restore their own access', async () => {
+  await assertSucceeds(get(ref(student(), 'status')));
+  await assertFails(get(ref(student('banned'), 'status')));
+  await assertFails(set(ref(student('banned'), 'users/banned/is_active'), true));
+  await assertFails(set(ref(student('banned'), 'studentAccess/banned/revoked'), false));
 });
 
-test('User profiles /users/$uid are strictly private or Principal readable', () => {
-  const userReadRule = rulesJson.rules.users['$uid']['.read'];
-  assert.ok(userReadRule.includes('auth.uid === $uid'));
-  assert.ok(userReadRule.includes("auth.token.role === 'principal'"));
-  assert.equal(rulesJson.rules.users['$uid']['.write'], false);
+test('HODs can revoke students in their own department only', async () => {
+  const change = { 'users/stu/is_active': false, 'studentAccess/stu/revoked': true };
+  await assertFails(update(ref(db('h', 'hod', 'INFT')), change));
+  await assertSucceeds(update(ref(db('h', 'hod', 'CMPN')), change));
+});
+
+test('notify requests are private to the student', async () => {
+  await assertSucceeds(set(ref(student(), 'notifyRequests/stu/fac'), true));
+  await assertFails(get(ref(student('other'), 'notifyRequests/stu')));
 });
