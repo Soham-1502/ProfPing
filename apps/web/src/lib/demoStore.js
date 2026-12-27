@@ -59,7 +59,10 @@ export function demoApi(path, body) {
       return reply({ message: 'HOD removed (demo).' });
     }
     if (hods().some((h) => h.department === body.department)) return fail(`${body.department} already has an HOD.`);
-    state.faculty = [...state.faculty, newFaculty({ name: body.name, email: body.email, department: body.department, role: 'hod', designation: 'Professor & HOD' })];
+    const hod = { role: 'hod', department: body.department, designation: 'Professor & HOD' };
+    state.faculty = state.faculty.some((f) => f.email === body.email)
+      ? state.faculty.map((f) => (f.email === body.email ? { ...f, ...hod } : f))
+      : [...state.faculty, newFaculty({ name: body.name, email: body.email, ...hod })];
     emit();
     return reply({ message: `${body.name} added as HOD of ${body.department} (demo).` });
   }

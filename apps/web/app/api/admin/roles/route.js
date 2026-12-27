@@ -1,4 +1,4 @@
-import { DEPARTMENTS, ROLES, emailKey, isValidStaffEmail } from '@profping/shared';
+import { DEPARTMENTS, ROLES, directoryChanges, emailKey, isValidStaffEmail } from '@profping/shared';
 import { HttpError, cleanText, getAdmin, readJson, requireUser, route } from '../../../../src/server/api';
 
 async function findAuthUser(auth, email) {
@@ -49,13 +49,19 @@ export const POST = route(async (request) => {
     }
 
     const record = { name, email, department, role: ROLES.HOD, createdAt: Date.now() };
-    await db.ref(`preapproved_users/${emailKey(email)}`).set(record);
-
     const account = await findAuthUser(auth, email);
-    if (account) {
-      if (account.customClaims?.role === ROLES.PRINCIPAL) throw new HttpError(400, 'That account is a Principal.');
-      await auth.setCustomUserClaims(account.uid, { role: ROLES.HOD, department });
-    }
+    if (account?.customClaims?.role === ROLES.PRINCIPAL) throw new HttpError(400, 'That account is a Principal.');
+
+    // Promoting someone already in the directory: update that entry and keep its id.
+    const matches = (await db.ref('faculty').orderByChild('email').equalTo(email).once('value')).val() || {};
+    const [facultyUid, entry] = Object.entries(matches)[0] || [];
+    const updates = {
+      [`preapproved_users/${emailKey(email)}`]: facultyUid ? { ...record, uid: facultyUid } : record,
+    };
+    const changes = entry && directoryChanges(entry, record);
+    for (const [field, value] of Object.entries(changes || {})) updates[`faculty/${facultyUid}/${field}`] = value;
+    await db.ref().update(updates);
+    if (account) await auth.setCustomUserClaims(account.uid, { role: ROLES.HOD, department });
     return { message: `${name} is pre-approved as HOD of ${department}.`, hod: record };
   }
 
@@ -63,8 +69,14 @@ export const POST = route(async (request) => {
     const target = hods.find((h) => h.uid === targetUid);
     if (!target) throw new HttpError(404, 'HOD not found.');
 
-    await db.ref(`preapproved_users/${emailKey(target.email)}`).remove();
+    const preRef = db.ref(`preapproved_users/${emailKey(target.email)}`);
+    const directoryUid = (await preRef.once('value')).val()?.uid;
+    await preRef.remove();
     const account = await findAuthUser(auth, target.email);
+    // An entry created before first sign-in lives under a placeholder id.
+    if (directoryUid && directoryUid !== account?.uid) {
+      await db.ref().update({ [`faculty/${directoryUid}`]: null, [`status/${directoryUid}`]: null });
+    }
     if (account) {
       await auth.setCustomUserClaims(account.uid, null);
       await auth.revokeRefreshTokens(account.uid);

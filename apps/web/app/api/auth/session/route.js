@@ -1,4 +1,4 @@
-import { decideRole, emailKey, ROLES, STATUS_KEYS } from '@profping/shared';
+import { decideRole, directoryChanges, emailKey, ROLES, STATUS_KEYS } from '@profping/shared';
 import { HttpError, getAdmin, requireUser, route } from '../../../../src/server/api';
 
 /** Moves a record provisioned under a placeholder id onto the real Auth uid. */
@@ -63,7 +63,11 @@ export const POST = route(async (request) => {
     if (preapproved) await preRef.update({ uid, claimedAt: preapproved.claimedAt || Date.now() });
 
     const facultyRef = db.ref(`faculty/${uid}`);
-    if (!(await facultyRef.once('value')).exists()) {
+    const entry = (await facultyRef.once('value')).val();
+    if (entry) {
+      const changes = directoryChanges(entry, { role, department });
+      if (changes) await facultyRef.update(changes);
+    } else {
       await facultyRef.set({
         uid,
         name,

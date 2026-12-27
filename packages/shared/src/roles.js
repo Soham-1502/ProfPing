@@ -45,3 +45,14 @@ export function decideRole({ email, claims = {}, preapproved = null, principalEm
   }
   return null;
 }
+
+/**
+ * Fields to change so an existing directory entry matches an assigned staff role.
+ * Returns null when the entry is already correct.
+ */
+export function directoryChanges(entry, { role, department }) {
+  if (entry.role === role && entry.department === department) return null;
+  const changes = { role, department };
+  if (role === ROLES.HOD) changes.designation = 'Professor & HOD';
+  return changes;
+}
