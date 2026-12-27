@@ -57,14 +57,14 @@ const MOBILE_SLIDES = [
   },
   {
     id: 'slide-3',
-    badge: 'CAMPUS DIGITAL TWIN',
-    headline: 'Interactive Campus Maps',
-    body: 'A live spatial twin of your department. See exactly which table, seminar hall, or computer lab your professor is currently occupying.',
+    badge: 'CABIN DIRECTORY',
+    headline: 'Find the Right Cabin',
+    body: 'Browse faculty cabins floor by floor, with the status each person last shared.',
     image: '/onboarding-slide3.jpg',
-    tag: 'Precision Spatial Mapping',
+    tag: 'Floor-by-Floor Directory',
     accentColor: '#2563EB',
     accentBg: '#DBEAFE',
-    keyFeatures: ['Interactive Lab Layouts', 'Cabin Seat Numbers', 'Live Presence Indicator'],
+    keyFeatures: ['Grouped by Floor', 'Cabin Numbers', 'Live Status'],
   },
   {
     id: 'slide-4',
@@ -470,7 +470,7 @@ export default function LandingPage() {
               maxWidth: '560px',
             }}>
               ProfPing bridges college students, department faculty, and institutional administrators with
-              instant 1-tap broadcasts, interactive digital twin maps, and automated desk-hour governance.
+              instant 1-tap broadcasts, a floor-by-floor cabin directory, and automated desk-hour governance.
             </p>
 
             {/* Quick Action CTAs */}
