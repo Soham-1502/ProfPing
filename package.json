@@ -33,6 +33,7 @@
   ],
   "overrides": {
     "@babel/core": "^7.26.0",
-    "eslint": "^9.20.0"
+    "eslint": "^9.20.0",
+    "websocket-driver": "^0.8.3"
   }
 }
