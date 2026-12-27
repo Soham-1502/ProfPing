@@ -11,12 +11,22 @@ const DEPARTMENTS = [
 
 export default function DepartmentChooserModal({ visible, onSelectDepartment }) {
   const [selected, setSelected] = useState('CMPN');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   if (!visible) return null;
 
-  const handleConfirm = () => {
-    if (selected && onSelectDepartment) {
-      onSelectDepartment(selected);
+  const handleConfirm = async () => {
+    if (!selected || !onSelectDepartment) return;
+    setSaving(true);
+    setError('');
+    try {
+      await onSelectDepartment(selected);
+    } catch (err) {
+      console.warn('Department save:', err.message);
+      setError('Could not save your department. Check your connection and try again.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -68,12 +78,15 @@ export default function DepartmentChooserModal({ visible, onSelectDepartment }) 
             })}
           </View>
 
+          {!!error && <Text style={styles.errorText}>{error}</Text>}
+
           <TouchableOpacity
-            style={styles.confirmBtn}
+            style={[styles.confirmBtn, saving && { opacity: 0.6 }]}
+            disabled={saving}
             onPress={handleConfirm}
             activeOpacity={0.88}
           >
-            <Text style={styles.confirmBtnText}>Continue to Campus Directory</Text>
+            <Text style={styles.confirmBtnText}>{saving ? 'Saving…' : 'Continue to Campus Directory'}</Text>
             <Ionicons name="arrow-forward" size={16} color="#FFFFFF" style={{ marginLeft: 6 }} />
           </TouchableOpacity>
         </View>
@@ -192,6 +205,13 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     backgroundColor: '#4326B6',
+  },
+  errorText: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 12,
+    color: '#B91C1C',
+    textAlign: 'center',
+    marginBottom: 10,
   },
   confirmBtn: {
     width: '100%',

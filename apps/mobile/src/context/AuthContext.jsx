@@ -102,14 +102,18 @@ export function AuthProvider({ children }) {
   /** Writes a student's own record. Only fields the database rules allow. */
   const saveStudent = async (fields) => {
     if (DEMO_MODE || !user?.uid) return;
-    await update(ref(db, `users/${user.uid}`), fields);
     const { name: _name, displayName, ...shared } = fields;
-    await update(ref(db, `studentAccess/${user.uid}`), {
+    const record = {
       ...shared,
       name: displayName || profile?.name || 'Student',
       email: user.email,
       lastSeen: Date.now(),
-    });
+    };
+    // One write, so the profile and the HOD's student list cannot end up disagreeing.
+    const changes = {};
+    for (const [key, value] of Object.entries(fields)) changes[`users/${user.uid}/${key}`] = value;
+    for (const [key, value] of Object.entries(record)) changes[`studentAccess/${user.uid}/${key}`] = value;
+    await update(ref(db), changes);
   };
 
   const updateStudentDepartment = async (newDept) => {
